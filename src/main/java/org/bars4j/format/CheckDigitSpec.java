@@ -51,7 +51,7 @@ public final class CheckDigitSpec {
      * by Interleaved 2 of 5 and the 2-of-5 family; the rightmost data digit gets weight 3).
      */
     public static CheckDigitSpec gs1Mod10() {
-        return new CheckDigitSpec(Kind.MOD10, 0, ANCHOR_RIGHT == ANCHOR_RIGHT, 1);
+        return new CheckDigitSpec(Kind.MOD10, 0, true, 1);
     }
 
     /** A mod-10 digit appended at the end with the weights anchored to the right. */
