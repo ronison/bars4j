@@ -7,8 +7,8 @@ import { readMatrixFixture } from "./matrix-fixtures.ts";
 
 /**
  * Kanji-mode conformance: exercises the Shift-JIS based densest-mode selection (the only QRCode
- * data mode not already covered by the ASCII fixtures). The auto charset resolves kanji text to
- * UTF-8 with an ECI announcement, matching the registered QRCODE format used by the Java fixture.
+ * data mode not already covered by the ASCII fixtures). Kanji segments never carry an ECI (it only
+ * qualifies byte-mode data), so the auto charset produces the same symbol as the 1.3.0 fixture.
  */
 test("QRCODE kanji mode matches golden", () => {
   const symbol = new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET).encode("\u3053\u3093\u306B\u3061\u306F\u4E16\u754C");

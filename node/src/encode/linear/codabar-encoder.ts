@@ -8,18 +8,18 @@ const CODES_WIDTH = [
   "0000011", "0000110", "0001001", "1100000", "0010010",
   "1000010", "0100001", "0100100", "0110000", "1001000",
   "0001100", "0011000", "1000101", "1010001", "1010100",
-  "0011111", "0011010", "0001011", "0101001", "0001110",
+  "0011111", "0011010", "0101001", "0001011", "0001110",
 ];
 
 const INTER_CHAR = "0";
 const START_CHAR_A = 16;
-const STOP_CHAR_C = 18;
+const STOP_CHAR_B = 17;
 
 /**
  * Native Codabar encoder. Ported from the legacy {@code CodabarEncoder}: A, B, C and D are the
  * start/stop characters — when the first and last characters of the text are both in
  * {@code [ABCD]} (case-insensitive) they are used as the start and stop; any other text is
- * wrapped in the historical {@code A...C} default.
+ * wrapped in the historical {@code A...B} default.
  */
 export class CodabarEncoder implements LinearEncoder {
   encode(text: string): LinearSymbol {
@@ -27,7 +27,7 @@ export class CodabarEncoder implements LinearEncoder {
       throw new InvalidSymbolException(`[Codabar] Invalid text length (${text == null ? "null" : text.length}).`);
     }
     let start = START_CHAR_A;
-    let stop = STOP_CHAR_C;
+    let stop = STOP_CHAR_B;
     let payload = text;
     if (suppliesStartAndStop(text)) {
       // The first and last characters are the start/stop: they are not part of the payload.

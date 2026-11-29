@@ -1,0 +1,351 @@
+From afb69e9d1eb606214ec8be4f78a89caae2107707 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 13:20:29 -0300
+Subject: [PATCH] fix: Codabar B/C start/stop patterns and Kanji QR ECI
+
+- Codabar: the pattern table listed C before B, so explicit B/C start/stop
+  characters were swapped on the wire (A40156B scanned as A40156C). The
+  default wrap is unchanged (it was always A...B).
+- QRCode: emit the ECI only for byte-mode segments. 1.4.0 announced UTF-8
+  before Kanji segments, which ECI-aware decoders misread. Restores the
+  1.3.0 QRCODE-6 golden.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Bj1ShunHkJEJ7LtWDUCNsX
+---
+ AGENTS.md                                     |  3 +-
+ CHANGELOG.md                                  | 15 +++++++-
+ node/src/encode/linear/codabar-encoder.ts     |  8 ++--
+ node/src/encode/matrix/qr-code-encoder.ts     |  5 ++-
+ node/test/matrix-qr-kanji.test.ts             |  4 +-
+ node/test/parity-1.4.0.test.ts                | 12 +++---
+ .../bars4j/encode/linear/CodabarEncoder.java  | 10 ++---
+ .../bars4j/encode/matrix/QRCodeEncoder.java   |  8 +++-
+ .../java/org/bars4j/CodabarStartStopTest.java | 23 +++++------
+ src/test/resources/golden/matrix/QRCODE-6.txt | 38 +++++++++----------
+ 10 files changed, 74 insertions(+), 52 deletions(-)
+
+diff --git a/AGENTS.md b/AGENTS.md
+index bf8f49a..80532af 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -198,7 +198,8 @@ BarcodeException (checked)
+   Prefer `CODE39EXT`, `CODE128`, QRCode, Data Matrix (Latin-1) or Aztec (ECI) for arbitrary text.
+ - **Codabar start/stop:** A, B, C, D are the start/stop characters. Text that begins and ends with
+   one of them (case-insensitive) uses them as start/stop; other text is wrapped in the historical
+-  `A...C` default. `"A40156B"` therefore encodes payload `40156` between A and B.
++  `A...B` default. `"A40156C"` therefore encodes payload `40156` between A and C, and `"A40156B"`
++  is the same symbol as `"40156"`.
+ - **QRCode charset:** the registered `QRCODE` format uses `QRCodeEncoder.AUTO_CHARSET` — text that
+   fits ISO-8859-1 encodes without an ECI (Latin-1, the historical default); anything else switches
+   to UTF-8 with an ECI announcement, so no character is silently lost. An explicit
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index 297ee96..94740aa 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -4,6 +4,19 @@ All notable changes to Bars4J are documented here. The format follows
+ [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
+ [SemVer](https://semver.org/) (public API compatibility).
+ 
++## [Unreleased]
++
++### Fixed
++
++- **Codabar B/C start/stop patterns were swapped**: the pattern table listed C before B, so
++  `"A40156B"` was read by scanners as `A40156C` and `"C123D"` as `B123D`. Patterns now follow
++  ANSI/AIM BC3 (A=0011010, B=0101001, C=0001011, D=0001110). The default wrap of text without
++  start/stop is unchanged on the wire; it was always `A...B` (the 1.4.0 notes wrongly said `A...C`).
++- **QRCode Kanji with the auto charset**: 1.4.0 announced a UTF-8 ECI before Kanji-mode segments,
++  so ECI-aware decoders (zxing-cpp, many phone scanners) returned garbage. The ECI is now emitted
++  only for byte-mode segments; Kanji symbols are again identical to 1.3.0 (golden `QRCODE-6`
++  restored).
++
+ ## [1.4.0] — 2026-11-29
+ 
+ ### Fixed
+@@ -18,7 +31,7 @@ All notable changes to Bars4J are documented here. The format follows
+   valid where the format accepts them.
+ - **Codabar start/stop:** A, B, C, D are the Codabar start/stop characters. Text that begins and
+   ends with one of them (case-insensitive) uses them as start/stop (`"A40156B"`, `"C123D"`);
+-  other text keeps the historical `A...C` default. A letter in the middle stays rejected.
++  other text keeps the historical `A...B` default. A letter in the middle stays rejected.
+ - Error messages across the linear encoders: "suported" → "supported".
+ 
+ ### Added
+diff --git a/node/src/encode/linear/codabar-encoder.ts b/node/src/encode/linear/codabar-encoder.ts
+index 9a2912f..9d45b92 100644
+--- a/node/src/encode/linear/codabar-encoder.ts
++++ b/node/src/encode/linear/codabar-encoder.ts
+@@ -8,18 +8,18 @@ const CODES_WIDTH = [
+   "0000011", "0000110", "0001001", "1100000", "0010010",
+   "1000010", "0100001", "0100100", "0110000", "1001000",
+   "0001100", "0011000", "1000101", "1010001", "1010100",
+-  "0011111", "0011010", "0001011", "0101001", "0001110",
++  "0011111", "0011010", "0101001", "0001011", "0001110",
+ ];
+ 
+ const INTER_CHAR = "0";
+ const START_CHAR_A = 16;
+-const STOP_CHAR_C = 18;
++const STOP_CHAR_B = 17;
+ 
+ /**
+  * Native Codabar encoder. Ported from the legacy {@code CodabarEncoder}: A, B, C and D are the
+  * start/stop characters — when the first and last characters of the text are both in
+  * {@code [ABCD]} (case-insensitive) they are used as the start and stop; any other text is
+- * wrapped in the historical {@code A...C} default.
++ * wrapped in the historical {@code A...B} default.
+  */
+ export class CodabarEncoder implements LinearEncoder {
+   encode(text: string): LinearSymbol {
+@@ -27,7 +27,7 @@ export class CodabarEncoder implements LinearEncoder {
+       throw new InvalidSymbolException(`[Codabar] Invalid text length (${text == null ? "null" : text.length}).`);
+     }
+     let start = START_CHAR_A;
+-    let stop = STOP_CHAR_C;
++    let stop = STOP_CHAR_B;
+     let payload = text;
+     if (suppliesStartAndStop(text)) {
+       // The first and last characters are the start/stop: they are not part of the payload.
+diff --git a/node/src/encode/matrix/qr-code-encoder.ts b/node/src/encode/matrix/qr-code-encoder.ts
+index 70ce3a9..5fdf511 100644
+--- a/node/src/encode/matrix/qr-code-encoder.ts
++++ b/node/src/encode/matrix/qr-code-encoder.ts
+@@ -7,6 +7,7 @@ import type { QrEccLevel } from "../api/qr-ecc-level.ts";
+ import { QrEccLevel as EccLevel } from "../api/qr-ecc-level.ts";
+ import { build } from "./qr/qr-matrix-builder.ts";
+ import type { QrCharset } from "./qr/qr-segment-encoder.ts";
++import { QrMode } from "./qr/qr-mode.ts";
+ import { QrSegmentEncoder, defaultCharset, eciDesignatorFor, fitsLatin1 } from "./qr/qr-segment-encoder.ts";
+ import { appendTo, dataBitLength } from "./qr/qr-segment.ts";
+ import type { QrSegment } from "./qr/qr-segment.ts";
+@@ -64,7 +65,9 @@ export class QRCodeEncoder implements MatrixEncoder {
+     }
+     const charset = this.effectiveCharset(text);
+     const segment = QrSegmentEncoder.encode(text, charset);
+-    const eci = this.eciDesignator(charset);
++    // An ECI only qualifies byte-mode data (numeric/alphanumeric/Kanji have a fixed meaning);
++    // announcing UTF-8 before a Kanji segment makes ECI-aware decoders misread it.
++    const eci = segment.mode === QrMode.BYTE ? this.eciDesignator(charset) : null;
+     const version = this.chooseVersion(segment, eci);
+     const ecBlocks = version.ecBlocks(this.level);
+ 
+diff --git a/node/test/matrix-qr-kanji.test.ts b/node/test/matrix-qr-kanji.test.ts
+index 77d7330..06d6981 100644
+--- a/node/test/matrix-qr-kanji.test.ts
++++ b/node/test/matrix-qr-kanji.test.ts
+@@ -7,8 +7,8 @@ import { readMatrixFixture } from "./matrix-fixtures.ts";
+ 
+ /**
+  * Kanji-mode conformance: exercises the Shift-JIS based densest-mode selection (the only QRCode
+- * data mode not already covered by the ASCII fixtures). The auto charset resolves kanji text to
+- * UTF-8 with an ECI announcement, matching the registered QRCODE format used by the Java fixture.
++ * data mode not already covered by the ASCII fixtures). Kanji segments never carry an ECI (it only
++ * qualifies byte-mode data), so the auto charset produces the same symbol as the 1.3.0 fixture.
+  */
+ test("QRCODE kanji mode matches golden", () => {
+   const symbol = new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET).encode("\u3053\u3093\u306B\u3061\u306F\u4E16\u754C");
+diff --git a/node/test/parity-1.4.0.test.ts b/node/test/parity-1.4.0.test.ts
+index af1a50a..0b34624 100644
+--- a/node/test/parity-1.4.0.test.ts
++++ b/node/test/parity-1.4.0.test.ts
+@@ -141,17 +141,17 @@ test("renderSpecZeroSentinelUsesFormatGeometry", () => {
+ 
+ test("codabarUsesSuppliedStartAndStop", () => {
+   const encoder = new CodabarEncoder();
+-  // "A40156B" encodes payload 40156 between A and B.
+-  const supplied = encoder.encode("A40156B");
++  // "A40156C" encodes payload 40156 between A and C.
++  const supplied = encoder.encode("A40156C");
+   const wrapped = encoder.encode("40156");
+-  // The historical default wraps in A...C; different start/stop means different elements.
++  // The historical default wraps in A...B; different start/stop means different elements.
+   assert.notDeepEqual(supplied.elements, wrapped.elements);
+-  // Same start/stop as the default (A...C) reproduces the wrapped encoding.
+-  assert.deepEqual(encoder.encode("A40156C").elements, wrapped.elements);
++  // Same start/stop as the default (A...B) reproduces the wrapped encoding.
++  assert.deepEqual(encoder.encode("A40156B").elements, wrapped.elements);
+   // Start/stop without a payload is rejected.
+   assert.throws(() => encoder.encode("AB"), /Invalid text length/);
+   // Lowercase start/stop is accepted.
+-  assert.deepEqual(encoder.encode("a40156b").elements, supplied.elements);
++  assert.deepEqual(encoder.encode("a40156c").elements, supplied.elements);
+ });
+ 
+ function UnsupportedTextError(fragment: string): (e: unknown) => boolean {
+diff --git a/src/main/java/org/bars4j/encode/linear/CodabarEncoder.java b/src/main/java/org/bars4j/encode/linear/CodabarEncoder.java
+index 6090d4e..82d3b4c 100644
+--- a/src/main/java/org/bars4j/encode/linear/CodabarEncoder.java
++++ b/src/main/java/org/bars4j/encode/linear/CodabarEncoder.java
+@@ -7,12 +7,12 @@ import org.bars4j.format.BitSemantics;
+ import org.bars4j.symbol.LinearSymbol;
+ 
+ /**
+- * Native Codabar encoder (default start 'A', stop 'C' when the text does not supply its own
++ * Native Codabar encoder (default start 'A', stop 'B' when the text does not supply its own
+  * start/stop characters).
+  *
+  * <p>A, B, C and D are the Codabar start/stop characters: when the first and last characters of
+  * the text are both in {@code [ABCD]} (case-insensitive) they are used as the start and stop; any
+- * other text is wrapped in the historical {@code A...C} default.
++ * other text is wrapped in the historical {@code A...B} default.
+  */
+ public final class CodabarEncoder implements LinearEncoder {
+ 
+@@ -20,12 +20,12 @@ public final class CodabarEncoder implements LinearEncoder {
+             "0000011", "0000110", "0001001", "1100000", "0010010",
+             "1000010", "0100001", "0100100", "0110000", "1001000",
+             "0001100", "0011000", "1000101", "1010001", "1010100",
+-            "0011111", "0011010", "0001011", "0101001", "0001110"
++            "0011111", "0011010", "0101001", "0001011", "0001110"
+     };
+ 
+     private static final String INTER_CHAR = "0";
+     private static final int START_CHAR_A = 16;
+-    private static final int STOP_CHAR_C = 18;
++    private static final int STOP_CHAR_B = 17;
+ 
+     @Override
+     public LinearSymbol encode(String text) throws InvalidSymbolException {
+@@ -33,7 +33,7 @@ public final class CodabarEncoder implements LinearEncoder {
+             throw new InvalidSymbolException("[Codabar] Invalid text length (" + (text == null ? "null" : text.length()) + ").");
+         }
+         int start = START_CHAR_A;
+-        int stop = STOP_CHAR_C;
++        int stop = STOP_CHAR_B;
+         String payload = text;
+         if (suppliesStartAndStop(text)) {
+             // The first and last characters are the start/stop: they are not part of the payload.
+diff --git a/src/main/java/org/bars4j/encode/matrix/QRCodeEncoder.java b/src/main/java/org/bars4j/encode/matrix/QRCodeEncoder.java
+index 41042ca..d77d7c7 100644
+--- a/src/main/java/org/bars4j/encode/matrix/QRCodeEncoder.java
++++ b/src/main/java/org/bars4j/encode/matrix/QRCodeEncoder.java
+@@ -12,6 +12,7 @@ import org.bars4j.encode.api.UnsupportedTextException;
+ import org.bars4j.encode.matrix.qr.QrBitStream;
+ import org.bars4j.encode.matrix.qr.QrDataBlocks;
+ import org.bars4j.encode.matrix.qr.QrMatrixBuilder;
++import org.bars4j.encode.matrix.qr.QrMode;
+ import org.bars4j.encode.matrix.qr.QrSegment;
+ import org.bars4j.encode.matrix.qr.QrSegmentEncoder;
+ import org.bars4j.encode.matrix.qr.QrVersion;
+@@ -91,11 +92,14 @@ public final class QRCodeEncoder implements MatrixEncoder {
+         }
+         Charset effective = effectiveCharset(text);
+         QrSegment segment = QrSegmentEncoder.encode(text, effective);
+-        QrVersion version = chooseVersion(segment, eciDesignator(effective));
++        // An ECI only qualifies byte-mode data: numeric, alphanumeric and Kanji segments have a
++        // fixed interpretation, and announcing e.g. UTF-8 before a Kanji segment makes decoders
++        // that honour the ECI (zxing-cpp, many phone scanners) misread the Shift-JIS values.
++        Integer eci = segment.mode() == QrMode.BYTE ? eciDesignator(effective) : null;
++        QrVersion version = chooseVersion(segment, eci);
+         QrVersion.EcBlocks ecBlocks = version.ecBlocks(eccLevel);
+ 
+         QrBitStream stream = new QrBitStream();
+-        Integer eci = eciDesignator(effective);
+         if (eci != null) {
+             // ECI segment: mode 0111, 8-bit assignment number (ISO/IEC 18004 §7.4.2.2).
+             stream.append(0b0111, 4);
+diff --git a/src/test/java/org/bars4j/CodabarStartStopTest.java b/src/test/java/org/bars4j/CodabarStartStopTest.java
+index 7e04acd..4f4423f 100644
+--- a/src/test/java/org/bars4j/CodabarStartStopTest.java
++++ b/src/test/java/org/bars4j/CodabarStartStopTest.java
+@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
+ 
+ /**
+  * Item 6 of the 1.4.0 plan: A, B, C and D are the Codabar start/stop characters. Text that begins
+- * and ends with one of them must use them as start/stop; other text keeps the historical A...C
+- * default. Also verifies the corrected error messages across the linear encoders.
++ * and ends with one of them must use them as start/stop; other text keeps the historical A...B
++ * default. Patterns per ANSI/AIM BC3: A=0011010, B=0101001, C=0001011, D=0001110. Also verifies the corrected error messages across the linear encoders.
+  */
+ class CodabarStartStopTest {
+ 
+@@ -30,29 +30,30 @@ class CodabarStartStopTest {
+     @Test
+     void explicitStartAndStopAreUsedAsSuch() throws Exception {
+         CodabarEncoder encoder = new CodabarEncoder();
+-        // "A40156B" must encode the payload "40156" between start A (0011010) and stop B (0001011).
+-        String bits = bits(encoder, "A40156B");
++        // "A40156C" must encode the payload "40156" between start A (0011010) and stop C (0001011).
++        String bits = bits(encoder, "A40156C");
+         assertTrue(bits.startsWith("0011010"), "start A pattern");
+-        assertTrue(bits.endsWith("0001011"), "stop B pattern (0001011), got " + bits);
+-        // The default wrap (A...C) differs in the stop: stop C is 0101001.
+-        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop C pattern");
++        assertTrue(bits.endsWith("0001011"), "stop C pattern (0001011), got " + bits);
++        // The default wrap (A...B) differs in the stop: stop B is 0101001.
++        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop B pattern");
++        assertEquals(bits(encoder, "A40156B"), bits(encoder, "40156"), "A...B equals the default wrap");
+     }
+ 
+     @Test
+     void cAndDStartStopRoundTrip() throws Exception {
+         CodabarEncoder encoder = new CodabarEncoder();
+-        // "C123D" must encode the payload "123" between start C (0101001) and stop D (0001110).
++        // "C123D" must encode the payload "123" between start C (0001011) and stop D (0001110).
+         String bits = bits(encoder, "C123D");
+-        assertTrue(bits.startsWith("0101001"), "start C pattern");
++        assertTrue(bits.startsWith("0001011"), "start C pattern");
+         assertTrue(bits.endsWith("0001110"), "stop D pattern");
+     }
+ 
+     @Test
+     void textWithoutStartStopKeepsTheHistoricalDefault() throws Exception {
+         CodabarEncoder encoder = new CodabarEncoder();
+-        // "40156" (no start/stop) is wrapped in the historical A...C.
++        // "40156" (no start/stop) is wrapped in the historical A...B.
+         assertTrue(bits(encoder, "40156").startsWith("0011010"), "default start A pattern");
+-        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop C pattern");
++        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop B pattern");
+     }
+ 
+     @Test
+diff --git a/src/test/resources/golden/matrix/QRCODE-6.txt b/src/test/resources/golden/matrix/QRCODE-6.txt
+index 79390ef..122db6c 100644
+--- a/src/test/resources/golden/matrix/QRCODE-6.txt
++++ b/src/test/resources/golden/matrix/QRCODE-6.txt
+@@ -1,22 +1,22 @@
+ 21 21 4
+-111111101001001111111
++111111100101001111111
++100000101011001000001
++101110100010101011101
++101110100111101011101
++101110101111101011101
+ 100000100001001000001
+-101110100011001011101
+-101110101101101011101
+-101110101000101011101
+-100000101001001000001
+ 111111101010101111111
+-000000001001100000000
+-100010111001011111001
+-011100001110100110100
+-111100110111011111010
+-011010001101100011100
+-110111100010011001111
+-000000001110110010011
+-111111101001101111001
+-100000100000010011101
+-101110101011010010110
+-101110100110110011101
+-101110100111101110000
+-100000100011011110111
+-111111101100010100101
++000000000000000000000
++101010100100100010010
++010110010101000111110
++110100110101000000100
++011011011111111100000
++101101110011000011100
++000000001101001010110
++111111100010100100101
++100000100011011010001
++101110101110101010111
++101110100011111001010
++101110101110001010001
++100000100111001111110
++111111101010011011100
+-- 
+2.43.0
+

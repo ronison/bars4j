@@ -141,17 +141,17 @@ test("renderSpecZeroSentinelUsesFormatGeometry", () => {
 
 test("codabarUsesSuppliedStartAndStop", () => {
   const encoder = new CodabarEncoder();
-  // "A40156B" encodes payload 40156 between A and B.
-  const supplied = encoder.encode("A40156B");
+  // "A40156C" encodes payload 40156 between A and C.
+  const supplied = encoder.encode("A40156C");
   const wrapped = encoder.encode("40156");
-  // The historical default wraps in A...C; different start/stop means different elements.
+  // The historical default wraps in A...B; different start/stop means different elements.
   assert.notDeepEqual(supplied.elements, wrapped.elements);
-  // Same start/stop as the default (A...C) reproduces the wrapped encoding.
-  assert.deepEqual(encoder.encode("A40156C").elements, wrapped.elements);
+  // Same start/stop as the default (A...B) reproduces the wrapped encoding.
+  assert.deepEqual(encoder.encode("A40156B").elements, wrapped.elements);
   // Start/stop without a payload is rejected.
   assert.throws(() => encoder.encode("AB"), /Invalid text length/);
   // Lowercase start/stop is accepted.
-  assert.deepEqual(encoder.encode("a40156b").elements, supplied.elements);
+  assert.deepEqual(encoder.encode("a40156c").elements, supplied.elements);
 });
 
 function UnsupportedTextError(fragment: string): (e: unknown) => boolean {

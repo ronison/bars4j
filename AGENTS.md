@@ -198,7 +198,8 @@ BarcodeException (checked)
   Prefer `CODE39EXT`, `CODE128`, QRCode, Data Matrix (Latin-1) or Aztec (ECI) for arbitrary text.
 - **Codabar start/stop:** A, B, C, D are the start/stop characters. Text that begins and ends with
   one of them (case-insensitive) uses them as start/stop; other text is wrapped in the historical
-  `A...C` default. `"A40156B"` therefore encodes payload `40156` between A and B.
+  `A...B` default. `"A40156C"` therefore encodes payload `40156` between A and C, and `"A40156B"`
+  is the same symbol as `"40156"`.
 - **QRCode charset:** the registered `QRCODE` format uses `QRCodeEncoder.AUTO_CHARSET` — text that
   fits ISO-8859-1 encodes without an ECI (Latin-1, the historical default); anything else switches
   to UTF-8 with an ECI announcement, so no character is silently lost. An explicit

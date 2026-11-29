@@ -7,6 +7,7 @@ import type { QrEccLevel } from "../api/qr-ecc-level.ts";
 import { QrEccLevel as EccLevel } from "../api/qr-ecc-level.ts";
 import { build } from "./qr/qr-matrix-builder.ts";
 import type { QrCharset } from "./qr/qr-segment-encoder.ts";
+import { QrMode } from "./qr/qr-mode.ts";
 import { QrSegmentEncoder, defaultCharset, eciDesignatorFor, fitsLatin1 } from "./qr/qr-segment-encoder.ts";
 import { appendTo, dataBitLength } from "./qr/qr-segment.ts";
 import type { QrSegment } from "./qr/qr-segment.ts";
@@ -64,7 +65,9 @@ export class QRCodeEncoder implements MatrixEncoder {
     }
     const charset = this.effectiveCharset(text);
     const segment = QrSegmentEncoder.encode(text, charset);
-    const eci = this.eciDesignator(charset);
+    // An ECI only qualifies byte-mode data (numeric/alphanumeric/Kanji have a fixed meaning);
+    // announcing UTF-8 before a Kanji segment makes ECI-aware decoders misread it.
+    const eci = segment.mode === QrMode.BYTE ? this.eciDesignator(charset) : null;
     const version = this.chooseVersion(segment, eci);
     const ecBlocks = version.ecBlocks(this.level);
 

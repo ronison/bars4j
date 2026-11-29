@@ -13,8 +13,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Item 6 of the 1.4.0 plan: A, B, C and D are the Codabar start/stop characters. Text that begins
- * and ends with one of them must use them as start/stop; other text keeps the historical A...C
- * default. Also verifies the corrected error messages across the linear encoders.
+ * and ends with one of them must use them as start/stop; other text keeps the historical A...B
+ * default. Patterns per ANSI/AIM BC3: A=0011010, B=0101001, C=0001011, D=0001110. Also verifies the corrected error messages across the linear encoders.
  */
 class CodabarStartStopTest {
 
@@ -30,29 +30,30 @@ class CodabarStartStopTest {
     @Test
     void explicitStartAndStopAreUsedAsSuch() throws Exception {
         CodabarEncoder encoder = new CodabarEncoder();
-        // "A40156B" must encode the payload "40156" between start A (0011010) and stop B (0001011).
-        String bits = bits(encoder, "A40156B");
+        // "A40156C" must encode the payload "40156" between start A (0011010) and stop C (0001011).
+        String bits = bits(encoder, "A40156C");
         assertTrue(bits.startsWith("0011010"), "start A pattern");
-        assertTrue(bits.endsWith("0001011"), "stop B pattern (0001011), got " + bits);
-        // The default wrap (A...C) differs in the stop: stop C is 0101001.
-        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop C pattern");
+        assertTrue(bits.endsWith("0001011"), "stop C pattern (0001011), got " + bits);
+        // The default wrap (A...B) differs in the stop: stop B is 0101001.
+        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop B pattern");
+        assertEquals(bits(encoder, "A40156B"), bits(encoder, "40156"), "A...B equals the default wrap");
     }
 
     @Test
     void cAndDStartStopRoundTrip() throws Exception {
         CodabarEncoder encoder = new CodabarEncoder();
-        // "C123D" must encode the payload "123" between start C (0101001) and stop D (0001110).
+        // "C123D" must encode the payload "123" between start C (0001011) and stop D (0001110).
         String bits = bits(encoder, "C123D");
-        assertTrue(bits.startsWith("0101001"), "start C pattern");
+        assertTrue(bits.startsWith("0001011"), "start C pattern");
         assertTrue(bits.endsWith("0001110"), "stop D pattern");
     }
 
     @Test
     void textWithoutStartStopKeepsTheHistoricalDefault() throws Exception {
         CodabarEncoder encoder = new CodabarEncoder();
-        // "40156" (no start/stop) is wrapped in the historical A...C.
+        // "40156" (no start/stop) is wrapped in the historical A...B.
         assertTrue(bits(encoder, "40156").startsWith("0011010"), "default start A pattern");
-        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop C pattern");
+        assertTrue(bits(encoder, "40156").endsWith("0101001"), "default stop B pattern");
     }
 
     @Test

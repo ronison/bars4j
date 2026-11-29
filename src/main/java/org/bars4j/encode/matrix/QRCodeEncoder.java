@@ -12,6 +12,7 @@ import org.bars4j.encode.api.UnsupportedTextException;
 import org.bars4j.encode.matrix.qr.QrBitStream;
 import org.bars4j.encode.matrix.qr.QrDataBlocks;
 import org.bars4j.encode.matrix.qr.QrMatrixBuilder;
+import org.bars4j.encode.matrix.qr.QrMode;
 import org.bars4j.encode.matrix.qr.QrSegment;
 import org.bars4j.encode.matrix.qr.QrSegmentEncoder;
 import org.bars4j.encode.matrix.qr.QrVersion;
@@ -91,11 +92,14 @@ public final class QRCodeEncoder implements MatrixEncoder {
         }
         Charset effective = effectiveCharset(text);
         QrSegment segment = QrSegmentEncoder.encode(text, effective);
-        QrVersion version = chooseVersion(segment, eciDesignator(effective));
+        // An ECI only qualifies byte-mode data: numeric, alphanumeric and Kanji segments have a
+        // fixed interpretation, and announcing e.g. UTF-8 before a Kanji segment makes decoders
+        // that honour the ECI (zxing-cpp, many phone scanners) misread the Shift-JIS values.
+        Integer eci = segment.mode() == QrMode.BYTE ? eciDesignator(effective) : null;
+        QrVersion version = chooseVersion(segment, eci);
         QrVersion.EcBlocks ecBlocks = version.ecBlocks(eccLevel);
 
         QrBitStream stream = new QrBitStream();
-        Integer eci = eciDesignator(effective);
         if (eci != null) {
             // ECI segment: mode 0111, 8-bit assignment number (ISO/IEC 18004 §7.4.2.2).
             stream.append(0b0111, 4);

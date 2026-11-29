@@ -7,12 +7,12 @@ import org.bars4j.format.BitSemantics;
 import org.bars4j.symbol.LinearSymbol;
 
 /**
- * Native Codabar encoder (default start 'A', stop 'C' when the text does not supply its own
+ * Native Codabar encoder (default start 'A', stop 'B' when the text does not supply its own
  * start/stop characters).
  *
  * <p>A, B, C and D are the Codabar start/stop characters: when the first and last characters of
  * the text are both in {@code [ABCD]} (case-insensitive) they are used as the start and stop; any
- * other text is wrapped in the historical {@code A...C} default.
+ * other text is wrapped in the historical {@code A...B} default.
  */
 public final class CodabarEncoder implements LinearEncoder {
 
@@ -20,12 +20,12 @@ public final class CodabarEncoder implements LinearEncoder {
             "0000011", "0000110", "0001001", "1100000", "0010010",
             "1000010", "0100001", "0100100", "0110000", "1001000",
             "0001100", "0011000", "1000101", "1010001", "1010100",
-            "0011111", "0011010", "0001011", "0101001", "0001110"
+            "0011111", "0011010", "0101001", "0001011", "0001110"
     };
 
     private static final String INTER_CHAR = "0";
     private static final int START_CHAR_A = 16;
-    private static final int STOP_CHAR_C = 18;
+    private static final int STOP_CHAR_B = 17;
 
     @Override
     public LinearSymbol encode(String text) throws InvalidSymbolException {
@@ -33,7 +33,7 @@ public final class CodabarEncoder implements LinearEncoder {
             throw new InvalidSymbolException("[Codabar] Invalid text length (" + (text == null ? "null" : text.length()) + ").");
         }
         int start = START_CHAR_A;
-        int stop = STOP_CHAR_C;
+        int stop = STOP_CHAR_B;
         String payload = text;
         if (suppliesStartAndStop(text)) {
             // The first and last characters are the start/stop: they are not part of the payload.
