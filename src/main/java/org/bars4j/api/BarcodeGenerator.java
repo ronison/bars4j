@@ -6,6 +6,7 @@ import org.bars4j.encode.api.BarcodeException;
 import org.bars4j.encode.api.QrEccLevel;
 import org.bars4j.format.BarcodeFormat;
 import org.bars4j.format.BarcodeRegistry;
+import org.bars4j.format.CheckDigitSpec;
 import org.bars4j.format.FormatSpec;
 import org.bars4j.format.LinearBarcodeFormat;
 import org.bars4j.format.MatrixBarcodeFormat;
@@ -44,7 +45,7 @@ public final class BarcodeGenerator {
     /**
      * Returns a generator with the external check-digit appending turned on or off. Only applies to
      * linear formats with an <em>optional</em> check digit (Interleaved 2 of 5, Standard/IATA/Matrix/
-     * Datalogic 2 of 5, Code 11, MSI); EAN, UPC, ITF-14 and BOLETO keep their mandatory check digit
+     * Datalogic 2 of 5, Code 11, MSI); EAN, UPC and ITF-14 keep their mandatory check digit
      * and reject {@code checkDigit=false} with an {@link IllegalArgumentException}.
      *
      * @throws IllegalArgumentException if the format has no external check digit at all, or its
@@ -56,6 +57,73 @@ public final class BarcodeGenerator {
         }
         throw new IllegalArgumentException(
                 "Format " + format.spec().id() + " has no external check digit");
+    }
+
+    /**
+     * Returns a generator whose linear format computes the external check digit with the given
+     * spec — the building block for business layouts on a generic symbology: e.g. the FEBRABAN
+     * boleto barcode is {@code BarcodeGenerator.of("INTERLEAVED2OF5")
+     * .withCheckDigitSpec(CheckDigitSpec.positionalMod11(5)).withFixedLength(44)} with no
+     * human-readable label. Matrix formats reject the call with an
+     * {@link IllegalArgumentException}.
+     *
+     * @param checkDigitSpec the strategy, or {@code null} to use the encoder's own
+     * @throws IllegalArgumentException when the format is not linear
+     */
+    public BarcodeGenerator withCheckDigitSpec(CheckDigitSpec checkDigitSpec) {
+        if (format instanceof LinearBarcodeFormat linear) {
+            return new BarcodeGenerator(linear.withCheckDigitSpec(checkDigitSpec), renderSpec);
+        }
+        throw new IllegalArgumentException(
+                "Format " + format.spec().id() + " does not support a check-digit spec");
+    }
+
+    /**
+     * Returns a generator whose linear format treats an input of exactly {@code fixedLength}
+     * characters as a complete code (kept verbatim; the encoder validates it) and shorter input
+     * as a payload that gets the check digit applied. {@code null} restores the encoder's own
+     * length. Matrix formats reject the call with an {@link IllegalArgumentException}.
+     *
+     * @param fixedLength the complete length in characters, or {@code null} to derive it
+     * @throws IllegalArgumentException when the format is not linear or the length is below 1
+     */
+    public BarcodeGenerator withFixedLength(Integer fixedLength) {
+        if (format instanceof LinearBarcodeFormat linear) {
+            return new BarcodeGenerator(linear.withFixedLength(fixedLength), renderSpec);
+        }
+        throw new IllegalArgumentException(
+                "Format " + format.spec().id() + " does not support a fixed length");
+    }
+
+    /**
+     * Returns a generator whose linear format draws (or suppresses) the human-readable label.
+     * Business layouts like the boleto barcode print the linha digitável separately, so the
+     * symbol carries no label. Matrix formats reject the call with an
+     * {@link IllegalArgumentException}.
+     *
+     * @throws IllegalArgumentException when the format is not linear
+     */
+    public BarcodeGenerator withShowText(boolean showText) {
+        if (format instanceof LinearBarcodeFormat linear) {
+            return new BarcodeGenerator(linear.withShowText(showText), renderSpec);
+        }
+        throw new IllegalArgumentException(
+                "Format " + format.spec().id() + " does not support a human-readable label");
+    }
+
+    /**
+     * Returns a generator whose linear format includes the check digit in (or excludes it from)
+     * the human-readable label. Matrix formats reject the call with an
+     * {@link IllegalArgumentException}.
+     *
+     * @throws IllegalArgumentException when the format is not linear
+     */
+    public BarcodeGenerator withShowCheckDigit(boolean showCheckDigit) {
+        if (format instanceof LinearBarcodeFormat linear) {
+            return new BarcodeGenerator(linear.withShowCheckDigit(showCheckDigit), renderSpec);
+        }
+        throw new IllegalArgumentException(
+                "Format " + format.spec().id() + " does not support a human-readable label");
     }
 
     /**

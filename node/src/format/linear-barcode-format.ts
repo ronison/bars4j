@@ -1,4 +1,5 @@
 import { applyCheckDigit, completeLength, type LinearEncoder } from "../encode/api/barcode-encoder.ts";
+import { CheckDigitSpec } from "./check-digit-spec.ts";
 import { InvalidSymbolException } from "../encode/api/invalid-symbol-exception.ts";
 import type { LinearRenderer } from "../render/linear/linear-renderer.ts";
 import type { LinearTextRenderer } from "../render/linear/linear-text-renderer.ts";
@@ -97,6 +98,21 @@ export class LinearBarcodeFormat implements BarcodeFormat {
   /** Extra vertical space (px) reserved below the bars so the human-readable text does not overlap. */
   private readonly textGap: number;
 
+  /**
+   * External check-digit strategy override. {@code null}/undefined means "derive from the
+   * encoder" (the registered behaviour); a non-null spec replaces the encoder's computation
+   * entirely, which is how business layouts (e.g. the FEBRABAN boleto DV) are configured on a
+   * generic symbology.
+   */
+  private readonly checkDigitSpec: CheckDigitSpec | null;
+
+  /**
+   * Fixed complete-symbol length override, or {@code null}/undefined to derive it from the
+   * encoder. When set, an input of exactly this length is treated as a complete code (kept
+   * verbatim and validated) and shorter input gets the check digit applied.
+   */
+  private readonly fixedLength: number | null;
+
   constructor(
     encoder: LinearEncoder,
     renderer: LinearRenderer,
@@ -109,6 +125,8 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     showCheckDigit: boolean,
     showText: boolean,
     textGap = 0,
+    checkDigitSpec: CheckDigitSpec | null = null,
+    fixedLength: number | null = null,
   ) {
     this.encoder = encoder;
     this.renderer = renderer;
@@ -123,6 +141,8 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     this.showCheckDigitFlag = showCheckDigit;
     this.showTextFlag = showText;
     this.textGap = textGap;
+    this.checkDigitSpec = checkDigitSpec;
+    this.fixedLength = fixedLength;
   }
 
   /** Returns the current configuration of this format. */
@@ -151,7 +171,67 @@ export class LinearBarcodeFormat implements BarcodeFormat {
       options.showCheckDigit,
       options.showText,
       this.textGap,
+      this.checkDigitSpec,
+      this.fixedLength,
     );
+  }
+
+  /**
+   * Returns a copy of this format with the external check-digit computation replaced by the
+   * given spec — the building block for business layouts on a generic symbology: e.g. the
+   * FEBRABAN boleto barcode is an Interleaved 2 of 5 with
+   * `withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))` and `withFixedLength(44)`. A
+   * {@code null} spec restores the encoder's own strategy.
+   */
+  withCheckDigitSpec(checkDigitSpec: CheckDigitSpec | null): LinearBarcodeFormat {
+    return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
+      this.module, this.barHeightMmValue, this.wideToNarrow, this.checkDigitFlag,
+      this.showCheckDigitFlag, this.showTextFlag, this.textGap, checkDigitSpec, this.fixedLength);
+  }
+
+  /**
+   * Returns a copy of this format with a fixed complete-symbol length. An input of exactly this
+   * length is treated as a complete code (kept verbatim; validated) and shorter input gets the
+   * check digit applied. {@code null} restores the encoder's own length.
+   */
+  withFixedLength(fixedLength: number | null): LinearBarcodeFormat {
+    if (fixedLength != null && fixedLength < 1) {
+      throw new Error("fixedLength must be >= 1");
+    }
+    return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
+      this.module, this.barHeightMmValue, this.wideToNarrow, this.checkDigitFlag,
+      this.showCheckDigitFlag, this.showTextFlag, this.textGap, this.checkDigitSpec, fixedLength);
+  }
+
+  /**
+   * Returns a copy of this format with the human-readable label drawn or suppressed. Business
+   * layouts like the boleto barcode print the linha digitável separately, so the symbol carries
+   * no label.
+   */
+  withShowText(showText: boolean): LinearBarcodeFormat {
+    return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
+      this.module, this.barHeightMmValue, this.wideToNarrow, this.checkDigitFlag,
+      this.showCheckDigitFlag, showText, this.textGap, this.checkDigitSpec, this.fixedLength);
+  }
+
+  /**
+   * Returns a copy of this format with the check digit included in or excluded from the
+   * human-readable label.
+   */
+  withShowCheckDigit(showCheckDigit: boolean): LinearBarcodeFormat {
+    return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
+      this.module, this.barHeightMmValue, this.wideToNarrow, this.checkDigitFlag,
+      showCheckDigit, this.showTextFlag, this.textGap, this.checkDigitSpec, this.fixedLength);
+  }
+
+  /** The effective external check-digit strategy override ({@code null} when using the encoder's). */
+  checkDigitSpecOverride(): CheckDigitSpec | null {
+    return this.checkDigitSpec;
+  }
+
+  /** The effective fixed complete length override ({@code null} when derived from the encoder). */
+  fixedLengthValue(): number | null {
+    return this.fixedLength;
   }
 
   /**
@@ -199,12 +279,24 @@ export class LinearBarcodeFormat implements BarcodeFormat {
         `[${this.specValue.id}] Text length (${text.length}) exceeds the maximum of ${maxTextLengthValue}.`,
       );
     }
+    // An input longer than the fixed complete length can never be a payload (the check digit
+    // only grows the code) nor a complete code: reject it outright.
+    if (this.fixedLength != null && text.length > this.fixedLength) {
+      throw new InvalidSymbolException(
+        `[${this.specValue.id}] Invalid text length (${text.length}): at most ${this.fixedLength} characters are required.`,
+      );
+    }
     let code = text;
     let label = text;
     if (this.checkDigitFlag) {
-      if (text.length === completeLength(this.encoder)) {
-        // The caller already supplied the complete code (payload + check digit): keep it verbatim.
-        code = text;
+      if (text.length === this.effectiveCompleteLength()) {
+        // The caller already supplied the complete code (payload + check digit): validate it
+        // when the strategy is format-level (a generic encoder knows nothing about the
+        // positional digit), otherwise keep it verbatim (the encoder validates).
+        code = this.validateCompleteCode(text);
+      } else if (this.checkDigitSpec != null) {
+        // The format-level spec replaces the encoder's strategy (business layouts).
+        code = this.checkDigitSpec.apply(text);
       } else {
         code = applyCheckDigit(this.encoder, text);
       }
@@ -213,6 +305,41 @@ export class LinearBarcodeFormat implements BarcodeFormat {
       }
     }
     return [code, label];
+  }
+
+  /**
+   * Validates a complete code against the format-level check-digit spec (recomputing the digit
+   * and rejecting a mismatch). Formats using the encoder's own strategy keep the code verbatim:
+   * the encoder validated it during a previous apply or knows its own layout.
+   */
+  private validateCompleteCode(text: string): string {
+    if (this.checkDigitSpec == null || !this.checkDigitSpec.present()) {
+      return text;
+    }
+    if (this.checkDigitSpec.positional()) {
+      const pos = this.checkDigitSpec.position1();
+      const without = text.substring(0, pos - 1) + text.substring(pos);
+      const expected = this.checkDigitSpec.compute(without);
+      if (text.substring(pos - 1, pos) !== expected) {
+        throw new InvalidSymbolException(`[${this.specValue.id}] Invalid check digit at position ${pos}: expected ${expected} but was ${text.charAt(pos - 1)}.`);
+      }
+      return text;
+    }
+    // Appended digit: the last character must match the computed value.
+    const payload = text.substring(0, text.length - 1);
+    const expected = this.checkDigitSpec.compute(payload);
+    if (text.substring(text.length - 1) !== expected) {
+      throw new InvalidSymbolException(`[${this.specValue.id}] Invalid check digit: expected ${expected} but was ${text.charAt(text.length - 1)}.`);
+    }
+    return text;
+  }
+
+  /**
+   * The complete-symbol length used to tell a payload from a complete code: the
+   * {@link withFixedLength} override when set, otherwise the encoder's own.
+   */
+  private effectiveCompleteLength(): number {
+    return this.fixedLength != null ? this.fixedLength : completeLength(this.encoder);
   }
 
   /**
@@ -337,6 +464,9 @@ export class LinearBarcodeFormat implements BarcodeFormat {
   }
 
   checkSum(text: string): string {
+    if (this.checkDigitSpec != null) {
+      return this.checkDigitSpec.compute(text);
+    }
     return this.encoder.computeCheckSum(text);
   }
 }

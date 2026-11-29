@@ -69,16 +69,38 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
     /** Extra vertical space (px) reserved below the bars so the human-readable text does not overlap. */
     private final int textGap;
 
+    /**
+     * External check-digit strategy override. {@code null} means "derive from the encoder" (the
+     * registered behaviour); a non-null spec replaces the encoder's computation entirely, which is
+     * how business layouts (e.g. the FEBRABAN boleto DV) are configured on a generic symbology.
+     */
+    private final CheckDigitSpec checkDigitSpec;
+
+    /**
+     * Fixed complete-symbol length override, or {@code null} to derive it from the encoder. When
+     * set, an input of exactly this length is treated as a complete code (kept verbatim and
+     * validated by the encoder) and shorter input gets the check digit applied.
+     */
+    private final Integer fixedLength;
+
     public LinearBarcodeFormat(LinearEncoder encoder, LinearRenderer renderer, LinearTextRenderer textRenderer,
                                FormatSpec spec, double xDimension, double barHeightMm, double wideRatio,
                                boolean checkDigit, boolean showCheckDigit, boolean showText) {
         this(encoder, renderer, textRenderer, spec, xDimension, barHeightMm, wideRatio,
-                checkDigit, showCheckDigit, showText, 0);
+                checkDigit, showCheckDigit, showText, 0, null, null);
     }
 
     public LinearBarcodeFormat(LinearEncoder encoder, LinearRenderer renderer, LinearTextRenderer textRenderer,
                                FormatSpec spec, double xDimension, double barHeightMm, double wideRatio,
                                boolean checkDigit, boolean showCheckDigit, boolean showText, int textGap) {
+        this(encoder, renderer, textRenderer, spec, xDimension, barHeightMm, wideRatio,
+                checkDigit, showCheckDigit, showText, textGap, null, null);
+    }
+
+    private LinearBarcodeFormat(LinearEncoder encoder, LinearRenderer renderer, LinearTextRenderer textRenderer,
+                                FormatSpec spec, double xDimension, double barHeightMm, double wideRatio,
+                                boolean checkDigit, boolean showCheckDigit, boolean showText, int textGap,
+                                CheckDigitSpec checkDigitSpec, Integer fixedLength) {
         this.encoder = encoder;
         this.renderer = renderer;
         this.textRenderer = textRenderer;
@@ -92,6 +114,8 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         this.showCheckDigit = showCheckDigit;
         this.showText = showText;
         this.textGap = textGap;
+        this.checkDigitSpec = checkDigitSpec;
+        this.fixedLength = fixedLength;
     }
 
     /** Returns the current configuration of this format. */
@@ -103,13 +127,72 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
     public LinearBarcodeFormat withOptions(LinearOptions options) {
         return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec,
                 options.xDimensionMm(), options.barHeightMm(), options.wideRatio(),
-                options.checkDigit(), options.showCheckDigit(), options.showText(), textGap);
+                options.checkDigit(), options.showCheckDigit(), options.showText(), textGap,
+                checkDigitSpec, fixedLength);
+    }
+
+    /**
+     * Returns a copy of this format with the external check-digit computation replaced by the
+     * given spec. This is how a generic symbology supports a business layout: e.g. the FEBRABAN
+     * boleto barcode is an Interleaved 2 of 5 with
+     * {@code withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))} and
+     * {@code withFixedLength(44)}. A {@code null} spec restores the encoder's own strategy.
+     *
+     * @param checkDigitSpec the strategy, or {@code null} to use the encoder's own
+     */
+    public LinearBarcodeFormat withCheckDigitSpec(CheckDigitSpec checkDigitSpec) {
+        return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
+                wideToNarrow, checkDigit, showCheckDigit, showText, textGap, checkDigitSpec, fixedLength);
+    }
+
+    /**
+     * Returns a copy of this format with a fixed complete-symbol length. An input of exactly this
+     * length is treated as a complete code (kept verbatim; the encoder validates it) and shorter
+     * input gets the check digit applied. {@code null} restores the encoder's own length.
+     *
+     * @param fixedLength the complete length in characters, or {@code null} to derive it
+     */
+    public LinearBarcodeFormat withFixedLength(Integer fixedLength) {
+        if (fixedLength != null && fixedLength < 1) {
+            throw new IllegalArgumentException("fixedLength must be >= 1");
+        }
+        return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
+                wideToNarrow, checkDigit, showCheckDigit, showText, textGap, checkDigitSpec, fixedLength);
+    }
+
+    /** The effective external check-digit strategy override ({@code null} when using the encoder's). */
+    public CheckDigitSpec checkDigitSpec() {
+        return checkDigitSpec;
+    }
+
+    /** The effective fixed complete length override ({@code null} when derived from the encoder). */
+    public Integer fixedLength() {
+        return fixedLength;
+    }
+
+    /**
+     * Returns a copy of this format with the human-readable label drawn or suppressed. Business
+     * layouts like the boleto barcode print the linha digitável separately, so the symbol carries
+     * no label.
+     */
+    public LinearBarcodeFormat withShowText(boolean showText) {
+        return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
+                wideToNarrow, checkDigit, showCheckDigit, showText, textGap, checkDigitSpec, fixedLength);
+    }
+
+    /**
+     * Returns a copy of this format with the check digit included in or excluded from the
+     * human-readable label.
+     */
+    public LinearBarcodeFormat withShowCheckDigit(boolean showCheckDigit) {
+        return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
+                wideToNarrow, checkDigit, showCheckDigit, showText, textGap, checkDigitSpec, fixedLength);
     }
 
     /**
      * Returns a copy of this format with the external check-digit appending turned on or off.
      * Only formats with an <em>optional</em> check digit accept {@code false}: for the mandatory
-     * ones (EAN, UPC, ITF-14, BOLETO) the check digit is part of the symbology's definition.
+     * ones (EAN, UPC, ITF-14) the check digit is part of the symbology's definition.
      *
      * @throws IllegalArgumentException when the format has no external check digit at all, or its
      *                                  check digit is mandatory and {@code checkDigit} is false
@@ -130,7 +213,6 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         return withOptions(new LinearOptions(o.xDimensionMm(), o.barHeightMm(), o.wideRatio(),
                 checkDigit, o.showCheckDigit(), o.showText()));
     }
-
     /** The effective text-length cap for this format. */
     public static int maxTextLength() {
         return defaultMaxTextLength;
@@ -180,13 +262,23 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
             throw new InvalidSymbolException("[" + spec.id() + "] Text length (" + text.length()
                     + ") exceeds the maximum of " + defaultMaxTextLength + ".");
         }
+        // An input longer than the fixed complete length can never be a payload (the check digit
+        // only grows the code) nor a complete code: reject it outright.
+        if (fixedLength != null && text.length() > fixedLength) {
+            throw new InvalidSymbolException("[" + spec.id() + "] Invalid text length ("
+                    + text.length() + "): at most " + fixedLength + " characters are required.");
+        }
         String code = text;
         String label = text;
         if (checkDigit) {
-            if (text.length() == encoder.completeLength()) {
-                // The caller already supplied the complete code (payload + check digit): keep it
-                // verbatim. The encoder validates the check digit and rejects a wrong one.
-                code = text;
+            if (text.length() == effectiveCompleteLength()) {
+                // The caller already supplied the complete code (payload + check digit): validate
+                // it when the strategy is format-level (a generic encoder knows nothing about the
+                // positional digit), otherwise keep it verbatim (the encoder validates).
+                code = validateCompleteCode(text);
+            } else if (checkDigitSpec != null) {
+                // The format-level spec replaces the encoder's strategy (business layouts).
+                code = checkDigitSpec.apply(text);
             } else {
                 code = encoder.applyCheckDigit(text);
             }
@@ -195,6 +287,43 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
             }
         }
         return new String[]{code, label};
+    }
+
+    /**
+     * Validates a complete code against the format-level check-digit spec (recomputing the digit
+     * and rejecting a mismatch). Formats using the encoder's own strategy keep the code verbatim:
+     * the encoder validated it during a previous apply or knows its own layout.
+     */
+    private String validateCompleteCode(String text) throws BarcodeException {
+        if (checkDigitSpec == null || !checkDigitSpec.present()) {
+            return text;
+        }
+        if (checkDigitSpec.positional()) {
+            int pos = checkDigitSpec.position();
+            String without = text.substring(0, pos - 1) + text.substring(pos);
+            String expected = checkDigitSpec.compute(without);
+            if (!text.substring(pos - 1, pos).equals(expected)) {
+                throw new InvalidSymbolException("[" + spec.id() + "] Invalid check digit at position "
+                        + pos + ": expected " + expected + " but was " + text.charAt(pos - 1) + ".");
+            }
+            return text;
+        }
+        // Appended digit: the last character must match the computed value.
+        String payload = text.substring(0, text.length() - 1);
+        String expected = checkDigitSpec.compute(payload);
+        if (!text.substring(text.length() - 1).equals(expected)) {
+            throw new InvalidSymbolException("[" + spec.id() + "] Invalid check digit: expected "
+                    + expected + " but was " + text.charAt(text.length() - 1) + ".");
+        }
+        return text;
+    }
+
+    /**
+     * The complete-symbol length used to tell a payload from a complete code: the
+     * {@link #withFixedLength} override when set, otherwise the encoder's own.
+     */
+    private int effectiveCompleteLength() {
+        return fixedLength != null ? fixedLength : encoder.completeLength();
     }
 
     /**
@@ -319,6 +448,9 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
 
     @Override
     public String checkSum(String text) throws BarcodeException {
+        if (checkDigitSpec != null) {
+            return checkDigitSpec.compute(text);
+        }
         return encoder.computeCheckSum(text);
     }
 }

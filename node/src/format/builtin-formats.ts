@@ -2,7 +2,6 @@ import { AztecEncoder } from "../encode/matrix/aztec-encoder.ts";
 import { DataMatrixEncoder } from "../encode/matrix/data-matrix-encoder.ts";
 import { PDF417Encoder } from "../encode/matrix/pdf417-encoder.ts";
 import { QRCodeEncoder } from "../encode/matrix/qr-code-encoder.ts";
-import { BoletoEncoder } from "../encode/linear/boleto-encoder.ts";
 import { CodabarEncoder } from "../encode/linear/codabar-encoder.ts";
 import { Code11Encoder } from "../encode/linear/code11-encoder.ts";
 import { Code128Encoder } from "../encode/linear/code128-encoder.ts";
@@ -39,7 +38,6 @@ import { UpceTextRenderer } from "../render/linear/upce-text-renderer.ts";
 import { WideRatioCodedRenderer } from "../render/linear/wide-ratio-coded-renderer.ts";
 import { WidthCodedRenderer } from "../render/linear/width-coded-renderer.ts";
 import { SymbolKind } from "../symbol/symbol-kind.ts";
-import { MIN_XDIMENSION } from "./linear-barcode-format.ts";
 import type { BarcodeRegistry } from "./barcode-registry.ts";
 import type { FormatSpec } from "./format-spec.ts";
 import { LinearBarcodeFormat } from "./linear-barcode-format.ts";
@@ -105,20 +103,6 @@ export function registerBuiltinFormats(registry: BarcodeRegistry): void {
     new BaseLineTextRenderer(), XD_1, 17, 2.0, true, true, true));
   registry.register(linear("POSTNET", "PostNet", new PostNetEncoder(), new HeightCodedRenderer(),
     new BaseLineTextRenderer(), XD_2, 2, 2.0, true, false, false));
-
-  // FEBRABAN boleto: I2of5 of exactly 44 digits with no I2of5 check digit (the general DV
-  // lives inside the number at position 5). 1:3 narrow/wide, ~13 mm bar height, no HRI
-  // (the linha digitável is printed separately). FEBRABAN is an alias for the same format.
-  // The x-dimension is 1 module so the raster path draws every bar at its integer pixel
-  // width (a fractional scale factor would anti-alias the narrow bars and break decoders).
-  registry.register(new LinearBarcodeFormat(new BoletoEncoder(), new WideRatioCodedRenderer(),
-    new BaseLineTextRenderer(),
-    linearSpec("BOLETO", "Boleto bancário", true, false, true),
-    MIN_XDIMENSION, 12.7, 3.0, true, false, false));
-  registry.register(new LinearBarcodeFormat(new BoletoEncoder(), new WideRatioCodedRenderer(),
-    new BaseLineTextRenderer(),
-    linearSpec("FEBRABAN", "Boleto bancário (FEBRABAN)", true, false, true),
-    MIN_XDIMENSION, 12.7, 3.0, true, false, false));
 
   // Matrix (2D) formats. The registered QRCODE uses the auto charset: text that fits ISO-8859-1
   // encodes without an ECI (the historical behaviour), anything else switches to UTF-8 with an

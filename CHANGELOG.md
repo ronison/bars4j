@@ -6,8 +6,35 @@ All notable changes to Bars4J are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- **`BOLETO`/`FEBRABAN` format ids** (breaking, 2.0.0-bound): business-specific ids are gone from
+  the registry. The FEBRABAN boleto barcode is now configured on a generic symbology through the
+  granular parameters (see Added below):
+  `BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))
+  .withFixedLength(44).withShowText(false)` produces the same symbol as the old `BOLETO` format
+  (verified against the Banpara vector and by ZXing round-trip). `BoletoEncoder` was deleted; the
+  `LinearEncoder.applyCheckDigit` hook remains for custom encoders.
+
+### Added
+
+- **`CheckDigitSpec`** (`org.bars4j.format`): the external check-digit strategy as data —
+  `NONE`, `gs1Mod10()`/`mod10Right()`/`mod10Left()` (appended digit) and `positionalMod11(position)`
+  (a modulo-11 digit, weights 2-9, living inside the code at a fixed position — the FEBRABAN
+  general DV shape).
+- **Granular linear configuration** on `BarcodeGenerator` and `LinearBarcodeFormat` (Java and
+  `@bars4j/core`): `withCheckDigitSpec(CheckDigitSpec)` replaces the encoder's check-digit
+  computation (a `null` restores it), `withFixedLength(Integer)` pins the complete-symbol length
+  (an exact-length input is kept verbatim and validated; longer input is rejected outright,
+  shorter input gets the check digit applied), `withShowText(boolean)` and
+  `withShowCheckDigit(boolean)` control the human-readable label. Matrix formats reject the calls.
+  Accessors: `checkDigitSpec()`/`fixedLength()` (Java), `checkDigitSpecOverride()`/`fixedLengthValue()` (Node).
+
 ### Fixed
 
+- **Node `@bars4j/core` Interleaved 2 of 5 silently dropped the last digit of an odd-length
+  input** (`Math.trunc(length/2)` pairs): parity bug found while porting the granular parameters;
+  the odd-length input is now rejected like Java.
 - **Codabar B/C start/stop patterns were swapped**: the pattern table listed C before B, so
   `"A40156B"` was read by scanners as `A40156C` and `"C123D"` as `B123D`. Patterns now follow
   ANSI/AIM BC3 (A=0011010, B=0101001, C=0001011, D=0001110). The default wrap of text without

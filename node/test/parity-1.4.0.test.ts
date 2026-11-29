@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import {
   BarcodeGenerator,
   BarcodeRegistry,
-  BoletoEncoder,
+  CheckDigitSpec,
   CodabarEncoder,
   linearDefaults,
   LinearBarcodeFormat,
@@ -15,7 +15,7 @@ import {
 
 /**
  * 1.4.0 parity tests, mirroring the Java suite additions: ECI/AUTO charset, charset/ECC options,
- * withCheckDigit (BOLETO included), RenderSpec 0 sentinel, whitespace rejection and Codabar
+ * withCheckDigit, RenderSpec 0 sentinel, whitespace rejection and Codabar
  * start/stop.
  */
 
@@ -60,35 +60,23 @@ test("generatorCharsetEcc", () => {
   assert.throws(() => BarcodeGenerator.of("EAN13").withEcc(QrEccLevel.M), /ECC level choice/);
 });
 
-// --- withCheckDigit / BOLETO ---
+// --- withCheckDigit / business layouts ---
 
 test("boletoEncoderComputesThePositionalDv", () => {
-  const encoder = new BoletoEncoder();
+  // The FEBRABAN boleto layout configured on a generic INTERLEAVED2OF5 through the granular
+  // parameters (no dedicated BOLETO format id).
+  const boleto = BarcodeGenerator.of("INTERLEAVED2OF5")
+    .withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))
+    .withFixedLength(44)
+    .withShowText(false);
   // Banpara vector: DV 4 lives at position 5.
   const code = "03794819000000199900000999100650000000000402";
-  assert.equal(encoder.computeCheckSum(code.slice(0, 4) + code.slice(5)), "4");
-  assert.equal(encoder.applyCheckDigit(code.slice(0, 4) + code.slice(5)), code);
-  assert.equal(encoder.completeLength(), 44);
-  assert.equal(encoder.encode(code).widthInModules() > 0, true);
-  assert.throws(() => encoder.encode(code.slice(0, 43)), /exactly 44 digits/);
-  // A wrong DV at position 5 is rejected.
-  const wrong = code.slice(0, 4) + "5" + code.slice(5);
-  assert.throws(() => encoder.encode(wrong), /Invalid general check digit/);
-});
-
-test("boletoFormatRoundTrip", () => {
-  const code = "03794819000000199900000999100650000000000402";
-  const generator = BarcodeGenerator.of("BOLETO");
-  const svg = generator.toSvg(code.slice(0, 43));
-  assert.ok(svg.includes("<svg"));
-  // A 44-digit input is validated (and kept verbatim).
-  const svg44 = BarcodeGenerator.of("BOLETO").toSvg(code);
-  assert.ok(svg44.includes("<svg"));
-  // The checkSum input is the 44-digit code without position 5 (not the first 43 digits).
   const payload = code.slice(0, 4) + code.slice(5);
-  assert.equal(BarcodeGenerator.of("BOLETO").checkSum(payload), "4");
-  // FEBRABAN is an alias of the same format.
-  assert.ok(BarcodeRegistry.getInstance().contains("FEBRABAN"));
+  assert.equal(boleto.checkSum(payload), "4");
+  assert.ok(boleto.toSvg(payload).includes("<svg"));
+  assert.ok(boleto.toSvg(code).includes("<svg"));
+  assert.ok(!boleto.toSvg(code).includes("<text"));
+  assert.throws(() => boleto.toSvg(code.slice(0, 4) + "5" + code.slice(5)), /Invalid check digit at position 5/);
 });
 
 test("withCheckDigitPolicy", () => {
@@ -98,7 +86,6 @@ test("withCheckDigitPolicy", () => {
   assert.ok(svg.includes("<svg"));
   // Mandatory check digit: cannot be turned off.
   assert.throws(() => BarcodeGenerator.of("EAN13").withCheckDigit(false), /mandatory/);
-  assert.throws(() => BarcodeGenerator.of("BOLETO").withCheckDigit(false), /mandatory/);
   // No external check digit: the call is rejected.
   assert.throws(() => BarcodeGenerator.of("CODE39").withCheckDigit(false), /no external check digit/);
 });
@@ -109,7 +96,12 @@ test("linearRejectsLeadingAndTrailingWhitespace", () => {
   assert.throws(() => BarcodeGenerator.of("EAN13").toSvg(" 789100031550"), /whitespace/);
   assert.throws(() => BarcodeGenerator.of("EAN13").toSvg("789100031550 "), /whitespace/);
   assert.throws(() => BarcodeGenerator.of("CODE128").toSvg(" Bars4J"), /whitespace/);
-  assert.throws(() => BarcodeGenerator.of("BOLETO").toSvg(" 03794819000000199900000999100650000000000402"), /whitespace/);
+  // The boleto layout is linear: whitespace boundaries are rejected as well.
+  const boleto = BarcodeGenerator.of("INTERLEAVED2OF5")
+    .withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))
+    .withFixedLength(44)
+    .withShowText(false);
+  assert.throws(() => boleto.toSvg(" " + "03794819000000199900000999100650000000000402"), /whitespace/);
 });
 
 test("matrixRejectsLeadingAndTrailingWhitespace", () => {

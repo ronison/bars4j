@@ -1,7 +1,6 @@
 package org.bars4j.format;
 
 import org.bars4j.encode.api.LinearEncoder;
-import org.bars4j.encode.linear.BoletoEncoder;
 import org.bars4j.encode.linear.CodabarEncoder;
 import org.bars4j.encode.linear.Code11Encoder;
 import org.bars4j.encode.linear.Code128Encoder;
@@ -98,20 +97,6 @@ final class BuiltinFormats {
                 new BaseLineTextRenderer(), XD_1, 17, 2.0, true, true, true));
         registry.register(linear("POSTNET", "PostNet", new PostNetEncoder(), new HeightCodedRenderer(),
                 new BaseLineTextRenderer(), XD_2, 2, 2.0, true, false, false));
-
-        // FEBRABAN boleto: I2of5 of exactly 44 digits with no I2of5 check digit (the general DV
-        // lives inside the number at position 5). 1:3 narrow/wide, ~13 mm bar height, no HRI
-        // (the linha digitável is printed separately). FEBRABAN is an alias for the same format.
-        // The x-dimension is 1 module so the raster path draws every bar at its integer pixel
-        // width (a fractional scale factor would anti-alias the narrow bars and break decoders).
-        registry.register(new LinearBarcodeFormat(new BoletoEncoder(), new WideRatioCodedRenderer(),
-                new BaseLineTextRenderer(),
-                BarcodeRegistry.linear("BOLETO", "Boleto bancário", true, false, true),
-                LinearBarcodeFormat.MIN_XDIMENSION, 12.7, 3.0, true, false, false));
-        registry.register(new LinearBarcodeFormat(new BoletoEncoder(), new WideRatioCodedRenderer(),
-                new BaseLineTextRenderer(),
-                BarcodeRegistry.linear("FEBRABAN", "Boleto bancário (FEBRABAN)", true, false, true),
-                LinearBarcodeFormat.MIN_XDIMENSION, 12.7, 3.0, true, false, false));
 
         registry.register(BarcodeRegistry.qrCode());
         registry.register(BarcodeRegistry.dataMatrix());

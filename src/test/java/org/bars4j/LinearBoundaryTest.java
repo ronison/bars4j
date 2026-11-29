@@ -112,9 +112,7 @@ class LinearBoundaryTest {
             Map.entry("DATALOGIC2OF5", "12345A"),
             Map.entry("INTERLEAVED2OF5", "12345A"),
             Map.entry("ITF14", "154001412887A"),
-            Map.entry("POSTNET", "80536596A"),
-            Map.entry("BOLETO", "0379481900000019990000099910065000000000040X"),
-            Map.entry("FEBRABAN", "0379481900000019990000099910065000000000040X"));
+            Map.entry("POSTNET", "80536596A"));
 
     /** Formats whose checksum is a real value (Code128/Codabar return an empty checksum). */
     private static final List<String> IDS_WITH_REAL_CHECKSUM = List.of(
@@ -401,8 +399,8 @@ class LinearBoundaryTest {
 
     @TestFactory
     Stream<DynamicTest> withCheckDigitFalseOnMandatoryFormatsThrows() {
-        // EAN, UPC, ITF-14 and BOLETO keep their mandatory check digit.
-        return Stream.of("EAN13", "EAN8", "UPCA", "UPCE", "ITF14", "BOLETO", "FEBRABAN")
+        // EAN, UPC and ITF-14 keep their mandatory check digit.
+        return Stream.of("EAN13", "EAN8", "UPCA", "UPCE", "ITF14")
                 .map(id -> dynamicTest(id, () ->
                         assertThrows(IllegalArgumentException.class,
                                 () -> BarcodeGenerator.of(id).withCheckDigit(false))));
@@ -417,64 +415,73 @@ class LinearBoundaryTest {
     }
 
     // -------------------------------------------------------------------------------------------
-    // BOLETO / FEBRABAN (item 3 of the 1.4.0 plan)
+    // The FEBRABAN boleto layout, configured on a generic INTERLEAVED2OF5 through the granular
+    // parameters (no dedicated BOLETO format id).
     // -------------------------------------------------------------------------------------------
 
     /** Known-correct FEBRABAN vector (Banpara specification example, DV 4 at position 5). */
     private static final String BOLETO_CODE = "03794819000000199900000999100650000000000402";
 
+    /** The boleto layout: I2of5, DV modulo 11 at position 5, 44 digits, no human-readable label. */
+    private static BarcodeGenerator boletoLayout() {
+        return BarcodeGenerator.of("INTERLEAVED2OF5")
+                .withCheckDigitSpec(org.bars4j.format.CheckDigitSpec.positionalMod11(5))
+                .withFixedLength(44)
+                .withShowText(false);
+    }
+
     @Test
     void boletoEncodesThe44DigitCode() throws Exception {
-        BufferedImage image = BarcodeGenerator.of("BOLETO").toImage(BOLETO_CODE);
+        BufferedImage image = boletoLayout().toImage(BOLETO_CODE);
         assertNotNull(image);
-        assertNotNull(BarcodeGenerator.of("FEBRABAN").toImage(BOLETO_CODE));
     }
 
     @Test
     void boletoAcceptsThe43DigitPayloadWithTheDvAppended() throws Exception {
         String payload = BOLETO_CODE.substring(0, 4) + BOLETO_CODE.substring(5);
         assertEquals(43, payload.length());
-        BufferedImage image = BarcodeGenerator.of("BOLETO").toImage(payload);
+        BufferedImage image = boletoLayout().toImage(payload);
         assertNotNull(image);
     }
 
     @Test
     void boletoRejectsWrongLength() {
-        assertThrows(InvalidSymbolException.class, () -> BarcodeGenerator.of("BOLETO").toImage("123"));
-        // 43 digits are accepted: the DV is computed and appended at position 5 (completeLength).
-        // 45 digits exceed the complete length.
-        assertThrows(InvalidSymbolException.class,
-                () -> BarcodeGenerator.of("BOLETO").toImage("1".repeat(45)));
-        assertThrows(InvalidSymbolException.class,
-                () -> BarcodeGenerator.of("BOLETO").toImage("1".repeat(42)));
+        // 43 digits are accepted: the DV is computed and inserted at position 5. 42 and 45 are not
+        // complete codes; 45 also exceeds the Interleaved 2 of 5 expectations.
+        assertThrows(BarcodeException.class, () -> boletoLayout().toImage("1".repeat(45)));
+        assertThrows(BarcodeException.class, () -> boletoLayout().toImage("1".repeat(42)));
     }
 
     @Test
     void boletoRejectsAWrongGeneralDv() {
         // Same 43-digit payload with a deliberately wrong DV (9 instead of 4).
         String wrong = BOLETO_CODE.substring(0, 4) + "9" + BOLETO_CODE.substring(5);
-        assertThrows(InvalidSymbolException.class, () -> BarcodeGenerator.of("BOLETO").toImage(wrong));
+        assertThrows(BarcodeException.class, () -> boletoLayout().toImage(wrong));
     }
 
     @Test
     void boletoDvModuleIsTheFebrabanModulo11() throws Exception {
-        assertEquals("4", BarcodeGenerator.of("BOLETO").checkSum(
+        assertEquals("4", boletoLayout().checkSum(
                 BOLETO_CODE.substring(0, 4) + BOLETO_CODE.substring(5)));
-        assertEquals(44, new org.bars4j.encode.linear.BoletoEncoder().completeLength());
     }
 
     @Test
     void boletoHasNoHumanReadableLabel() throws Exception {
-        String svg = BarcodeGenerator.of("BOLETO").toSvg(BOLETO_CODE);
-        assertFalse(svg.contains("<text"), "BOLETO draws no HRI: " + svg);
+        String svg = boletoLayout().toSvg(BOLETO_CODE);
+        assertFalse(svg.contains("<text"), "boleto layout draws no HRI: " + svg);
     }
 
     @Test
     void boletoRoundTripsWithZxingAsItf() throws Exception {
-        // The boleto barcode is an Interleaved 2 of 5 symbol: ZXing must decode the generated
-        // image back to the exact 44-digit code, reporting the ITF symbology.
-        BufferedImage image = BarcodeGenerator.of("BOLETO")
-                .with(new org.bars4j.render.RenderSpec(2, 80, 3.0, 4,
+        // The boleto layout is an Interleaved 2 of 5 symbol: ZXing must decode the generated
+        // image back to the exact 44-digit code, reporting the ITF symbology. The x-dimension is
+        // 1 module so every bar draws at its integer pixel width (a fractional scale factor
+        // would anti-alias the narrow bars and break decoders).
+        BufferedImage image = BarcodeGenerator.of("INTERLEAVED2OF5")
+                .withCheckDigitSpec(org.bars4j.format.CheckDigitSpec.positionalMod11(5))
+                .withFixedLength(44)
+                .withShowText(false)
+                .with(new org.bars4j.render.RenderSpec(1, 80, 3.0, 4,
                         java.awt.Color.BLACK, java.awt.Color.WHITE, 10, 14))
                 .toImage(BOLETO_CODE);
 

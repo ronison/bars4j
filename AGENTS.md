@@ -73,8 +73,6 @@ Lookups are **case-insensitive and trimmed**. List all ids with
 | `MATRIX2OF5` | Matrix 2 of 5 | 1D | ✓ | ✓ | |
 | `DATALOGIC2OF5` | Datalogic 2 of 5 | 1D | ✓ | ✓ | |
 | `POSTNET` | PostNet | 1D | ✓ | — | height-coded bars, draws no label |
-| `BOLETO` | Boleto bancário | 1D | ✓ | — | FEBRABAN: I2of5 of exactly 44 digits, general DV (mod 11) at position 5; draws no label |
-| `FEBRABAN` | Boleto bancário (FEBRABAN) | 1D | ✓ | — | alias of `BOLETO` |
 | `QRCODE` | QRCode | 2D | — | — | versions 1-40, ECC L/M/Q/H (default M, auto charset), numeric/alphanumeric/byte/kanji modes |
 | `DATAMATRIX` | Data Matrix | 2D | — | — | ECC200, square + rectangular symbols, ISO-8859-1 input |
 | `PDF417` | PDF417 | 2D | — | — | text/byte/numeric compaction (auto), ECC levels 0-8 |
@@ -90,14 +88,32 @@ is validated and kept verbatim; a wrong digit throws `InvalidSymbolException`).
 
 **Optional check digits:** the formats with an *optional* external check digit (Interleaved 2 of 5,
 Standard/IATA/Matrix/Datalogic 2 of 5, Code 11, MSI) accept `withCheckDigit(false)` on
-`BarcodeGenerator` to encode the payload verbatim. EAN, UPC, ITF-14 and BOLETO have a *mandatory*
+`BarcodeGenerator` to encode the payload verbatim. EAN, UPC and ITF-14 have a *mandatory*
 check digit: `withCheckDigit(false)` throws `IllegalArgumentException`.
 
-**BOLETO / FEBRABAN:** the FEBRABAN boleto barcode is an Interleaved 2 of 5 symbol of exactly 44
-numeric digits with no I2of5 check digit — the general DV (modulo 11, weights 2-9, result 1 for
-remainders 0/1/10) lives inside the number at position 5. A 43-digit payload gets the DV inserted at
-position 5; a 44-digit code is validated (`InvalidSymbolException` on a wrong DV). No HRI is drawn
-(the linha digitável is printed separately).
+**Business layouts via parameters (no dedicated format ids):** there is no `BOLETO`/`FEBRABAN`
+registry entry (removed in 2.0.0). The FEBRABAN boleto barcode — an Interleaved 2 of 5 symbol of
+exactly 44 numeric digits with the general DV (modulo 11, weights 2-9, result 1 for remainders
+0/1/10) inside the number at position 5, no HRI — is configured on the generic symbology:
+
+```java
+import org.bars4j.format.CheckDigitSpec;
+
+BarcodeGenerator boleto = BarcodeGenerator.of("INTERLEAVED2OF5")
+        .withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))  // general DV at position 5
+        .withFixedLength(44)                                    // complete-code length
+        .withShowText(false);                                   // no HRI
+String svg = boleto.toSvg("03794819000000199900000999100650000000000402"); // 44-digit code (validated)
+String dv  = boleto.checkSum("0379819000000199900000999100650000000000402"); // DV over the 43-digit payload (the code without position 5) -> "4"
+```
+
+A 43-digit payload (the code without position 5) gets the DV inserted at position 5; a 44-digit
+code is validated (`InvalidSymbolException` on a wrong DV); input longer than the fixed length is
+rejected outright. The same parameter set works on the Node port (`@bars4j/core`):
+`withCheckDigitSpec`/`withFixedLength`/`withShowText` on `BarcodeGenerator`, with `CheckDigitSpec`
+exported from the package root (`checkDigitSpecOverride()`/`fixedLengthValue()` are the accessors
+there). `CheckDigitSpec` also offers `gs1Mod10()`/`mod10Right()`/`mod10Left()` (appended mod-10)
+and `NONE`.
 
 UPC conversions: `UpcaEncoder.convertUPCAtoUPCE(...)` and `UpceEncoder.convertUPCEtoUPCA(...)`
 (obtain encoders via `LinearBarcodeFormat` or register-level access; they live in the exported
@@ -116,6 +132,10 @@ see §9).
 | `checkSum(String)` | `String` | The external check value; empty string when the format has none |
 | `with(RenderSpec)` | `BarcodeGenerator` | Options for the next render |
 | `withCheckDigit(boolean)` | `BarcodeGenerator` | Turn the optional external check digit on/off (see §3) |
+| `withCheckDigitSpec(CheckDigitSpec)` | `BarcodeGenerator` | Replace the check-digit strategy on a linear format (business layouts; see §3) |
+| `withFixedLength(Integer)` | `BarcodeGenerator` | Pin the complete-symbol length of a linear format (see §3) |
+| `withShowText(boolean)` | `BarcodeGenerator` | Draw or suppress the human-readable label of a linear format |
+| `withShowCheckDigit(boolean)` | `BarcodeGenerator` | Include the check digit in (or drop it from) the label |
 | `withResolution(int dpi, double xDimMm)` | `BarcodeGenerator` | Linear shortcut: px per module from the print resolution |
 | `withCharset(Charset)` | `BarcodeGenerator` | Byte-mode charset for QRCode (also `AUTO_CHARSET`) and Aztec |
 | `withEcc(QrEccLevel)` | `BarcodeGenerator` | QRCode error correction level (L/M/Q/H) |
@@ -124,7 +144,8 @@ see §9).
 All render methods throw `BarcodeException` (checked). `withCharset`/`withEcc` throw
 `UnsupportedOperationException` on formats without the corresponding option (Data Matrix, PDF417,
 linear formats); `withCheckDigit` throws `IllegalArgumentException` where the check digit is
-mandatory or absent.
+mandatory or absent; the granular linear parameters (`withCheckDigitSpec`, `withFixedLength`,
+`withShowText`, `withShowCheckDigit`) throw `IllegalArgumentException` on matrix formats.
 
 ## 5. RenderSpec (rendering options)
 
@@ -285,3 +306,5 @@ immutable — never re-publish a version that is already there.
    deliberate DoS hardening.
 8. Don't import `org.bars4j.encode.matrix.*`, `org.bars4j.encode.linear`, `org.bars4j.symbol`
    or `org.bars4j.util` — internal API, not covered by compatibility guarantees.
+9. There is no `BOLETO`/`FEBRABAN` format id: build business layouts with
+   `withCheckDigitSpec`/`withFixedLength`/`withShowText` (see §3).

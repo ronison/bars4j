@@ -1,6 +1,8 @@
 import type { FormatSpec } from "../format/format-spec.ts";
 import type { BarcodeFormat } from "../format/barcode-format.ts";
 import { BarcodeRegistry } from "../format/barcode-registry.ts";
+import { CheckDigitSpec } from "../format/check-digit-spec.ts";
+import { LinearBarcodeFormat } from "../format/linear-barcode-format.ts";
 import type { MatrixEncoder } from "../encode/api/matrix-encoder.ts";
 import type { QrEccLevel } from "../encode/api/qr-ecc-level.ts";
 import type { BarcodeRenderer } from "../render/barcode-renderer.ts";
@@ -40,8 +42,8 @@ export class BarcodeGenerator {
 
   /**
    * Returns a generator with the external check-digit appending turned on or off. Only applies to
-   * linear formats with an <em>optional</em> check digit; the mandatory ones (EAN, UPC, ITF-14,
-   * BOLETO) reject {@code false} and formats without an external check digit reject the call.
+   * linear formats with an <em>optional</em> check digit; the mandatory ones (EAN, UPC, ITF-14)
+   * reject {@code false} and formats without an external check digit reject the call.
    */
   withCheckDigit(checkDigit: boolean): BarcodeGenerator {
     const linear = this.barcodeFormat as { withCheckDigit?: (c: boolean) => unknown };
@@ -50,6 +52,56 @@ export class BarcodeGenerator {
     }
     linear.withCheckDigit(checkDigit);
     return this;
+  }
+
+  /**
+   * Returns a generator whose linear format computes the external check digit with the given
+   * spec — the building block for business layouts on a generic symbology: e.g. the FEBRABAN
+   * boleto barcode is `BarcodeGenerator.of("INTERLEAVED2OF5")
+   * .withCheckDigitSpec(CheckDigitSpec.positionalMod11(5)).withFixedLength(44)` with no
+   * human-readable label. Matrix formats reject the call.
+   */
+  withCheckDigitSpec(checkDigitSpec: CheckDigitSpec | null): BarcodeGenerator {
+    const linear = this.linearFormat("a check-digit spec");
+    return new BarcodeGenerator(linear.withCheckDigitSpec(checkDigitSpec), this.renderSpec);
+  }
+
+  /**
+   * Returns a generator whose linear format treats an input of exactly {@code fixedLength}
+   * characters as a complete code (kept verbatim; validated) and shorter input as a payload that
+   * gets the check digit applied. {@code null} restores the encoder's own length. Matrix formats
+   * reject the call.
+   */
+  withFixedLength(fixedLength: number | null): BarcodeGenerator {
+    const linear = this.linearFormat("a fixed length");
+    return new BarcodeGenerator(linear.withFixedLength(fixedLength), this.renderSpec);
+  }
+
+  /**
+   * Returns a generator whose linear format draws (or suppresses) the human-readable label.
+   * Business layouts like the boleto barcode print the linha digitável separately, so the
+   * symbol carries no label. Matrix formats reject the call.
+   */
+  withShowText(showText: boolean): BarcodeGenerator {
+    const linear = this.linearFormat("a human-readable label");
+    return new BarcodeGenerator(linear.withShowText(showText), this.renderSpec);
+  }
+
+  /**
+   * Returns a generator whose linear format includes the check digit in (or excludes it from)
+   * the human-readable label. Matrix formats reject the call.
+   */
+  withShowCheckDigit(showCheckDigit: boolean): BarcodeGenerator {
+    const linear = this.linearFormat("a human-readable label");
+    return new BarcodeGenerator(linear.withShowCheckDigit(showCheckDigit), this.renderSpec);
+  }
+
+  /** This format as a linear format, rejecting non-linear ones. */
+  private linearFormat(option: string): LinearBarcodeFormat {
+    if (this.barcodeFormat instanceof LinearBarcodeFormat) {
+      return this.barcodeFormat;
+    }
+    throw new Error(`Format ${this.barcodeFormat.spec().id} does not support ${option}`);
   }
 
   /**
