@@ -1,6 +1,7 @@
 # Bars4J - A simple, fast and effective way to include barcodes in java applications.
 
 [![License: LGPL-2.1-or-later](https://img.shields.io/badge/license-LGPL--2.1--or--later-blue.svg)](LICENSE)
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.ronison/bars4j.svg)](https://central.sonatype.com/artifact/io.github.ronison/bars4j)
 [![npm version](https://img.shields.io/npm/v/@bars4j/core.svg)](https://www.npmjs.com/package/@bars4j/core)
 [![npm downloads](https://img.shields.io/npm/dm/@bars4j/core.svg)](https://www.npmjs.com/package/@bars4j/core)
 [![Node CI](https://github.com/ronison/bars4j/actions/workflows/node-ci.yml/badge.svg)](https://github.com/ronison/bars4j/actions/workflows/node-ci.yml)
@@ -9,7 +10,7 @@
 
 This project aims to create a java library (framework) for barcode creation. It is a revival of an old project I had at SourceForge, called JBarcode and now it has been renamed to Bars4J. The main features are support for a wide variety of standards, simplicity of including barcodes in Java applications and high performance with low memory consumption.
 
-Barcodes Supported: EAN13, EAN8, UPCA, UPCE, Codabar, Code 11, Code 128, Code 39, Code 39 Extended, Code 93, Code 93 Extended, Standard 2of5, Interleaved 2of5, ITF-14, IATA 2of5, Datalogic 2of5, Matrix 2of5, MSI Plessey, PostNet, QRCode (2D), Data Matrix (2D), PDF417 (2D) and Aztec (2D).
+Barcodes Supported: EAN13, EAN8, UPCA, UPCE, Codabar, Code 11, Code 128, Code 39, Code 39 Extended, Code 93, Code 93 Extended, Standard 2of5, Interleaved 2of5, ITF-14, IATA 2of5, Datalogic 2of5, Matrix 2of5, MSI Plessey, PostNet, BOLETO (FEBRABAN), QRCode (2D), Data Matrix (2D), PDF417 (2D) and Aztec (2D).
 
 ## Quick Start
 
@@ -37,7 +38,7 @@ It is published to the **Maven Central repository**:
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>1.0.1</version> <!-- check the latest release -->
+  <version>1.4.0</version> <!-- check the latest release -->
 </dependency>
 ```
 
@@ -52,7 +53,7 @@ And also to GitHub Packages (`maven.pkg.github.com/ronison/bars4j`):
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>1.0.1</version>
+  <version>1.4.0</version>
 </dependency>
 ```
 

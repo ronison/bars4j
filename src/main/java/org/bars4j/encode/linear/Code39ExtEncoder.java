@@ -45,7 +45,7 @@ public final class Code39ExtEncoder extends Code39Encoder {
         for (int i = 0; i < str.length(); i++) {
             char c = str.charAt(i);
             if (c >= CODES_TABLE.length) {
-                throw new InvalidSymbolException("[Code39] The text contains unsuported chars.");
+                throw new InvalidSymbolException("[Code39] The text contains unsupported chars.");
             }
             tmp.append(CODES_TABLE[c]);
         }

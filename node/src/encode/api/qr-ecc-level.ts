@@ -3,7 +3,7 @@
  * {@code ordinal} mirrors the Java enum declaration order (L, M, Q, H), which indexes the per-level
  * block layouts of {@link QrVersion}.
  *
- * Port of {@code org.bars4j.encode.matrix.qr.QrEccLevel}.
+ * Port of {@code org.bars4j.encode.api.QrEccLevel}.
  */
 export const QrEccLevel = {
   /** ~7% recovery. */

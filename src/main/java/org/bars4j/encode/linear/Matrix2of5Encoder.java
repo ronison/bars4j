@@ -29,7 +29,7 @@ public class Matrix2of5Encoder extends Standard2of5Encoder {
             }
             bits.append(stopChar);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[Matrix2of5] Only numbers suported.");
+            throw new InvalidSymbolException("[Matrix2of5] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.WIDE_NARROW_ALTERNATING);
     }

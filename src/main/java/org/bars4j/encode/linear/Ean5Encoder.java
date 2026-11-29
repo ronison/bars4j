@@ -39,7 +39,7 @@ public final class Ean5Encoder implements LinearEncoder {
                 }
             }
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN5] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN5] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.MODULE_DARK);
     }
@@ -58,7 +58,7 @@ public final class Ean5Encoder implements LinearEncoder {
                 odd = !odd;
             }
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN5] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN5] Only numbers supported.");
         }
         return Integer.toString(sum % 10);
     }

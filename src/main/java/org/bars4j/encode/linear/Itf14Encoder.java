@@ -47,7 +47,7 @@ public final class Itf14Encoder implements LinearEncoder {
             }
             bits.append(STOP_CHAR);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[ITF14] Only numbers suported.");
+            throw new InvalidSymbolException("[ITF14] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.WIDE_NARROW_ALTERNATING);
     }
@@ -63,7 +63,7 @@ public final class Itf14Encoder implements LinearEncoder {
         }
         for (int i = 0; i < text.length(); i++) {
             if (!Character.isDigit(text.charAt(i))) {
-                throw new InvalidSymbolException("[ITF14] Only numbers suported.");
+                throw new InvalidSymbolException("[ITF14] Only numbers supported.");
             }
         }
         if (text.length() == CODE_LENGTH) {
@@ -83,7 +83,7 @@ public final class Itf14Encoder implements LinearEncoder {
         }
         for (int i = 0; i < text.length(); i++) {
             if (!Character.isDigit(text.charAt(i))) {
-                throw new InvalidSymbolException("[ITF14] Only numbers suported.");
+                throw new InvalidSymbolException("[ITF14] Only numbers supported.");
             }
         }
         String payload = text.substring(0, CODE_LENGTH - 1);

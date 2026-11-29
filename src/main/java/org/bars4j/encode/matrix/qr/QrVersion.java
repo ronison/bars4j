@@ -1,5 +1,7 @@
 package org.bars4j.encode.matrix.qr;
 
+import org.bars4j.encode.api.QrEccLevel;
+
 import java.util.Arrays;
 
 /**

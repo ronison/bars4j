@@ -106,6 +106,31 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
                 options.checkDigit(), options.showCheckDigit(), options.showText(), textGap);
     }
 
+    /**
+     * Returns a copy of this format with the external check-digit appending turned on or off.
+     * Only formats with an <em>optional</em> check digit accept {@code false}: for the mandatory
+     * ones (EAN, UPC, ITF-14, BOLETO) the check digit is part of the symbology's definition.
+     *
+     * @throws IllegalArgumentException when the format has no external check digit at all, or its
+     *                                  check digit is mandatory and {@code checkDigit} is false
+     */
+    public LinearBarcodeFormat withCheckDigit(boolean checkDigit) {
+        if (!checkDigit && this.checkDigit && encoder.completeLength() >= 0) {
+            throw new IllegalArgumentException("Format " + spec.id()
+                    + " has a mandatory check digit: it cannot be turned off");
+        }
+        if (!checkDigit && !this.checkDigit) {
+            throw new IllegalArgumentException("Format " + spec.id()
+                    + " has no external check digit to turn off");
+        }
+        if (checkDigit == this.checkDigit) {
+            return this;
+        }
+        LinearOptions o = options();
+        return withOptions(new LinearOptions(o.xDimensionMm(), o.barHeightMm(), o.wideRatio(),
+                checkDigit, o.showCheckDigit(), o.showText()));
+    }
+
     /** The effective text-length cap for this format. */
     public static int maxTextLength() {
         return defaultMaxTextLength;
@@ -143,6 +168,14 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         if (text == null || text.isEmpty()) {
             throw new InvalidSymbolException("[" + spec.id() + "] Invalid text length (0).");
         }
+        // Leading/trailing whitespace almost always indicates a data-entry mistake and would
+        // otherwise silently encode into the symbol; inner spaces stay valid where the format
+        // accepts them.
+        if (Character.isWhitespace(text.charAt(0))
+                || Character.isWhitespace(text.charAt(text.length() - 1))) {
+            throw new InvalidSymbolException("[" + spec.id()
+                    + "] Text must not start or end with whitespace.");
+        }
         if (text.length() > defaultMaxTextLength) {
             throw new InvalidSymbolException("[" + spec.id() + "] Text length (" + text.length()
                     + ") exceeds the maximum of " + defaultMaxTextLength + ".");
@@ -155,7 +188,7 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
                 // verbatim. The encoder validates the check digit and rejects a wrong one.
                 code = text;
             } else {
-                code = text + encoder.computeCheckSum(text);
+                code = encoder.applyCheckDigit(text);
             }
             if (showCheckDigit) {
                 label = code;
@@ -167,7 +200,9 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
     /**
      * Builds the internal render spec from this format's geometry, taking the colours, quiet zone
      * and label font size from the user-provided spec when given ({@code null} components fall
-     * back to black on white, a quiet zone of 10 and a 14px label).
+     * back to black on white, a quiet zone of 10 and a 14px label). The geometry fields of the spec
+     * (barWidth, barHeight, wideRatio) honour the user value when non-zero, falling back to the
+     * format's registered geometry (the 0 sentinel).
      */
     private RenderSpec internalSpec(RenderSpec userSpec) {
         Color foreground = userSpec != null && userSpec.foreground() != null
@@ -176,7 +211,10 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
                 ? userSpec.background() : Color.WHITE;
         int quietZone = userSpec != null ? userSpec.quietZone() : RenderSpec.DEFAULT_QUIET_ZONE;
         int fontSize = userSpec != null ? userSpec.fontSize() : RenderSpec.DEFAULT_FONT_SIZE;
-        return new RenderSpec(1, barHeight, wideToNarrow, 1, foreground, background, quietZone, fontSize);
+        int userBarWidth = userSpec != null && !userSpec.isDefaultBarWidth() ? userSpec.barWidth() : 1;
+        int userBarHeight = userSpec != null && !userSpec.isDefaultBarHeight() ? userSpec.barHeight() : barHeight;
+        double userWideRatio = userSpec != null && !userSpec.isDefaultWideRatio() ? userSpec.wideRatio() : wideToNarrow;
+        return new RenderSpec(userBarWidth, userBarHeight, userWideRatio, 1, foreground, background, quietZone, fontSize);
     }
 
     @Override
@@ -184,12 +222,17 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         String[] resolved = resolve(text);
         LinearSymbol symbol = encoder.encode(resolved[0]);
         RenderSpec internal = internalSpec(renderSpec);
+        // A user barWidth acts as a pixel multiplier on the format's x-dimension (px per narrow
+        // module); without it the format's registered geometry keeps the historical scale. The
+        // calcTotalWidth/render calls already draw bars at barWidth pixels, so the canvas is the
+        // unscaled layout at the barWidth resolution (no extra horizontal factor).
         double scale = module / MIN_XDIMENSION;
+        int canvasHeight = internal.barHeight() + 8 + (showText ? textGap : 0);
 
         int unscaledWidth = renderer.calcTotalWidth(symbol, internal.barWidth(), internal.barHeight(),
                 internal.wideRatio(), internal.quietZone());
         BufferedImage result = new BufferedImage(
-                (int) (unscaledWidth * scale) + 1, barHeight + 8 + (showText ? textGap : 0),
+                (int) (unscaledWidth * scale) + 1, canvasHeight,
                 BufferedImage.TYPE_INT_RGB);
         Graphics2D g2d = result.createGraphics();
         g2d.setBackground(internal.background());
@@ -205,7 +248,7 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
             BufferedImage img = renderer.toImage(symbol, internal);
             g2d = result.createGraphics();
             AffineTransform at = new AffineTransform(
-                    scale, 0.0, 0.0, (double) barHeight / img.getHeight(), 0.0, 4.0);
+                    scale, 0.0, 0.0, (double) internal.barHeight() / img.getHeight(), 0.0, 4.0);
             g2d.drawRenderedImage(img, at);
             g2d.dispose();
         }
@@ -226,12 +269,13 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
 
         // The SVG paths are drawn in barWidth=1 units; compute the canvas width with the same
         // unit so the document is not over-sized for x-dimensions above the minimum.
-        int totalWidth = renderer.calcTotalWidth(symbol, 1, barHeight, wideToNarrow, internal.quietZone());
-        int totalHeight = barHeight + 4;
+        int totalWidth = renderer.calcTotalWidth(symbol, 1, internal.barHeight(), internal.wideRatio(),
+                internal.quietZone());
+        int totalHeight = internal.barHeight() + 4;
 
         StringBuilder pcode = new StringBuilder(renderer.toSvg(symbol, internal));
         if (showText) {
-            int textTop = barHeight + textGap;
+            int textTop = internal.barHeight() + textGap;
             pcode.append(textRenderer.paintTextSvg(resolved[1], textTop, totalWidth, internal));
             totalHeight = textRenderer.calcTotalHeight(textTop, internal.fontSize());
         }
@@ -258,12 +302,13 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
 
         // Same geometry as toSvg: the paths are drawn in barWidth=1 units and the human-readable
         // text sits below the bars.
-        int totalWidth = renderer.calcTotalWidth(symbol, 1, barHeight, wideToNarrow, internal.quietZone());
-        int totalHeight = barHeight + 4;
+        int totalWidth = renderer.calcTotalWidth(symbol, 1, internal.barHeight(), internal.wideRatio(),
+                internal.quietZone());
+        int totalHeight = internal.barHeight() + 4;
 
         StringBuilder pcode = new StringBuilder(renderer.toSvg(symbol, internal));
         if (showText) {
-            int textTop = barHeight + textGap;
+            int textTop = internal.barHeight() + textGap;
             pcode.append(textRenderer.paintTextSvg(resolved[1], textTop, totalWidth, internal));
             totalHeight = textRenderer.calcTotalHeight(textTop, internal.fontSize());
         }

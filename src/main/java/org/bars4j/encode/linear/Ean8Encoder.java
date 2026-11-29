@@ -33,7 +33,7 @@ public final class Ean8Encoder implements LinearEncoder {
             }
             bits.append(EanSupport.RIGHT_GUARD);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN8] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN8] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.MODULE_DARK);
     }
@@ -43,7 +43,7 @@ public final class Ean8Encoder implements LinearEncoder {
         try {
             return EanSupport.checkSum(text);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN8] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN8] Only numbers supported.");
         }
     }
 }

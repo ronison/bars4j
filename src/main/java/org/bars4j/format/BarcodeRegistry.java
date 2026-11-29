@@ -11,7 +11,7 @@ import org.bars4j.encode.matrix.AztecEncoder;
 import org.bars4j.encode.matrix.DataMatrixEncoder;
 import org.bars4j.encode.matrix.PDF417Encoder;
 import org.bars4j.encode.matrix.QRCodeEncoder;
-import org.bars4j.encode.matrix.qr.QrEccLevel;
+import org.bars4j.encode.api.QrEccLevel;
 import org.bars4j.render.matrix.MatrixRenderer;
 import org.bars4j.symbol.SymbolKind;
 
@@ -83,8 +83,10 @@ public final class BarcodeRegistry {
     }
 
     static BarcodeFormat qrCode() {
-        return new MatrixBarcodeFormat(new QRCodeEncoder(QrEccLevel.M), new MatrixRenderer(),
-                matrix("QRCODE", "QRCode"));
+        // AUTO_CHARSET: text that fits ISO-8859-1 encodes without an ECI (1.3.0 behaviour),
+        // anything else switches to UTF-8 with an ECI instead of silently substituting '?'.
+        return new MatrixBarcodeFormat(new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET, null),
+                new MatrixRenderer(), matrix("QRCODE", "QRCode"));
     }
 
     static BarcodeFormat dataMatrix() {

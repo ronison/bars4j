@@ -1,7 +1,6 @@
 package org.bars4j.encode.api;
 
 import org.bars4j.symbol.LinearSymbol;
-
 /** Encoder of linear (1D) symbols. */
 public interface LinearEncoder extends BarcodeEncoder<LinearSymbol> {
 
@@ -14,5 +13,14 @@ public interface LinearEncoder extends BarcodeEncoder<LinearSymbol> {
      */
     default int completeLength() {
         return -1;
+    }
+
+    /**
+     * Returns the complete code for the given payload: the text with the external check digit
+     * applied. The default appends {@link #computeCheckSum} at the end; symbologies that place the
+     * check digit elsewhere (e.g. the FEBRABAN boleto DV at position 5) override this.
+     */
+    default String applyCheckDigit(String text) throws BarcodeException {
+        return text + computeCheckSum(text);
     }
 }

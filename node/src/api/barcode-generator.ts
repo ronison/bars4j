@@ -1,6 +1,9 @@
 import type { FormatSpec } from "../format/format-spec.ts";
 import type { BarcodeFormat } from "../format/barcode-format.ts";
 import { BarcodeRegistry } from "../format/barcode-registry.ts";
+import type { MatrixEncoder } from "../encode/api/matrix-encoder.ts";
+import type { QrEccLevel } from "../encode/api/qr-ecc-level.ts";
+import type { BarcodeRenderer } from "../render/barcode-renderer.ts";
 import type { RasterImage } from "../render/raster-image.ts";
 import { SymbolKind } from "../symbol/symbol-kind.ts";
 import { linearDefaults, matrixDefaults, type RenderSpec } from "../render/render-spec.ts";
@@ -33,6 +36,61 @@ export class BarcodeGenerator {
 
   with(renderSpec: RenderSpec): BarcodeGenerator {
     return new BarcodeGenerator(this.barcodeFormat, renderSpec);
+  }
+
+  /**
+   * Returns a generator with the external check-digit appending turned on or off. Only applies to
+   * linear formats with an <em>optional</em> check digit; the mandatory ones (EAN, UPC, ITF-14,
+   * BOLETO) reject {@code false} and formats without an external check digit reject the call.
+   */
+  withCheckDigit(checkDigit: boolean): BarcodeGenerator {
+    const linear = this.barcodeFormat as { withCheckDigit?: (c: boolean) => unknown };
+    if (typeof linear.withCheckDigit !== "function") {
+      throw new Error(`Format ${this.barcodeFormat.spec().id} has no external check digit to turn off`);
+    }
+    linear.withCheckDigit(checkDigit);
+    return this;
+  }
+
+  /**
+   * Returns a generator with the given character set. Only applies to the matrix formats that
+   * support the choice (QRCode); other formats reject the call.
+   */
+  withCharset(charset: string): BarcodeGenerator {
+    return new BarcodeGenerator(this.withMatrixEncoder((e) => e.withCharset?.(charset), "a charset choice"), this.renderSpec);
+  }
+
+  /**
+   * Returns a generator with the given QRCode error correction level. Only applies to the QRCode
+   * format; other formats reject the call.
+   */
+  withEcc(ecc: QrEccLevel): BarcodeGenerator {
+    return new BarcodeGenerator(this.withMatrixEncoder((e) => e.withEcc?.(ecc), "an ECC level choice"), this.renderSpec);
+  }
+
+  /** Applies the encoder transformation, rejecting encoders without the corresponding option. */
+  private withMatrixEncoder(
+    transform: (e: MatrixEncoder) => MatrixEncoder | undefined,
+    option: string,
+  ): BarcodeFormat {
+    const holder = this.barcodeFormat as unknown as {
+      encoder: MatrixEncoder;
+      renderer: BarcodeRenderer;
+      withEncoder?: unknown;
+    };
+    if (holder.encoder === undefined || typeof holder.encoder !== "object") {
+      throw new Error(`Format ${this.barcodeFormat.spec().id} does not support ${option}`);
+    }
+    const applied = transform(holder.encoder);
+    if (applied === undefined) {
+      throw new Error(`Format ${this.barcodeFormat.spec().id} does not support ${option}`);
+    }
+    const Ctor = this.barcodeFormat.constructor as new (
+      e: MatrixEncoder,
+      r: BarcodeRenderer,
+      s: FormatSpec,
+    ) => BarcodeFormat;
+    return new Ctor(applied, holder.renderer, this.barcodeFormat.spec());
   }
 
   format(): FormatSpec {

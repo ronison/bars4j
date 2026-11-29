@@ -30,6 +30,8 @@ public final class SampleContent {
             Map.entry("INTERLEAVED2OF5", "9876543210921"),
             Map.entry("ITF14", "1540014128876"),
             Map.entry("POSTNET", "805365961"),
+            Map.entry("BOLETO", "03794819000000199900000999100650000000000402"),
+            Map.entry("FEBRABAN", "03794819000000199900000999100650000000000402"),
             Map.entry("QRCODE", "https://github.com/ronison/bars4j"),
             Map.entry("DATAMATRIX", "https://github.com/ronison/bars4j"),
             Map.entry("PDF417", "https://github.com/ronison/bars4j"),

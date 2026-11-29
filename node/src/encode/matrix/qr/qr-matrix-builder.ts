@@ -1,4 +1,4 @@
-import type { QrEccLevel } from "./qr-ecc-level.ts";
+import type { QrEccLevel } from "../../api/qr-ecc-level.ts";
 import type { QrVersion } from "./qr-version.ts";
 
 /**

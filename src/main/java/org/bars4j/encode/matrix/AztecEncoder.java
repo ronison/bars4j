@@ -53,10 +53,18 @@ public final class AztecEncoder implements MatrixEncoder {
         this.charset = charset;
     }
 
+    /** Returns a copy of this encoder with the given character set (announced with an ECI). */
+    public AztecEncoder withCharset(Charset charset) {
+        return new AztecEncoder(eccPercent, forcedLayers, charset);
+    }
+
     @Override
     public MatrixSymbol encode(String text) throws UnsupportedTextException {
         if (text == null) {
             throw new UnsupportedTextException("Text must not be null");
+        }
+        if (text.isEmpty()) {
+            throw new UnsupportedTextException("Text must not be empty");
         }
         AztecCode code = AztecSymbolEncoder.encode(text, eccPercent, forcedLayers, charset);
         return new MatrixSymbol(code.modules(), QUIET_ZONE);

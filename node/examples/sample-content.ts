@@ -23,6 +23,8 @@ export const SAMPLES: ReadonlyMap<string, string> = new Map<string, string>([
   ["INTERLEAVED2OF5", "9876543210921"],
   ["ITF14", "1540014128876"],
   ["POSTNET", "805365961"],
+  ["BOLETO", "03794819000000199900000999100650000000000402"],
+  ["FEBRABAN", "03794819000000199900000999100650000000000402"],
   ["QRCODE", "https://github.com/ronison/bars4j"],
   ["DATAMATRIX", "https://github.com/ronison/bars4j"],
   ["PDF417", "https://github.com/ronison/bars4j"],

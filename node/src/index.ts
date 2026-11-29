@@ -52,10 +52,13 @@ export { BarcodeException } from "./encode/api/barcode-exception.ts";
 export { InvalidSymbolException } from "./encode/api/invalid-symbol-exception.ts";
 export { UnsupportedTextException } from "./encode/api/unsupported-text-exception.ts";
 export type { BarcodeEncoder, LinearEncoder } from "./encode/api/barcode-encoder.ts";
+export { applyCheckDigit, completeLength } from "./encode/api/barcode-encoder.ts";
 export type { MatrixEncoder } from "./encode/api/matrix-encoder.ts";
+export { QrEccLevel } from "./encode/api/qr-ecc-level.ts";
 export { MatrixBarcodeFormat } from "./format/matrix-barcode-format.ts";
 
 // Linear encoders.
+export { BoletoEncoder } from "./encode/linear/boleto-encoder.ts";
 export { Ean13Encoder } from "./encode/linear/ean13-encoder.ts";
 export { Ean8Encoder } from "./encode/linear/ean8-encoder.ts";
 export { Ean5Encoder } from "./encode/linear/ean5-encoder.ts";

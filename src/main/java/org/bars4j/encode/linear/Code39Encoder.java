@@ -70,7 +70,7 @@ public class Code39Encoder implements LinearEncoder {
         } else if (c == '%') {
             return 42;
         }
-        throw new InvalidSymbolException("[Code39] The text contains unsuported chars.");
+        throw new InvalidSymbolException("[Code39] The text contains unsupported chars.");
     }
 
     private int getChar(int c) throws InvalidSymbolException {
@@ -93,6 +93,6 @@ public class Code39Encoder implements LinearEncoder {
         } else if (c == 42) {
             return 37;
         }
-        throw new InvalidSymbolException("[Code39] The text contains unsuported chars.");
+        throw new InvalidSymbolException("[Code39] The text contains unsupported chars.");
     }
 }

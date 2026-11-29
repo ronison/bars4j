@@ -1,4 +1,4 @@
-package org.bars4j.encode.matrix.qr;
+package org.bars4j.encode.api;
 
 /** QRCode error correction level. The {@code formatBits} are the 2-bit values stored in format info. */
 public enum QrEccLevel {

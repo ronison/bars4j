@@ -1,4 +1,5 @@
 import type { MatrixEncoder } from "../api/matrix-encoder.ts";
+import { UnsupportedTextException } from "../api/unsupported-text-exception.ts";
 import { MatrixSymbol } from "../../symbol/matrix-symbol.ts";
 import { encodeAztec } from "./aztec/aztec-symbol-encoder.ts";
 
@@ -43,6 +44,12 @@ export class AztecEncoder implements MatrixEncoder {
   }
 
   encode(text: string): MatrixSymbol {
+    if (text == null) {
+      throw new UnsupportedTextException("Text must not be null");
+    }
+    if (text.length === 0) {
+      throw new UnsupportedTextException("Text must not be empty");
+    }
     const code = encodeAztec(text, this.eccPercentValue, this.forcedLayersValue, this.charsetValue);
     return new MatrixSymbol(code.modules(), AztecEncoder.QUIET_ZONE);
   }

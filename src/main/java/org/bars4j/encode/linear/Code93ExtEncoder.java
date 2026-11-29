@@ -46,7 +46,7 @@ public final class Code93ExtEncoder extends Code93Encoder {
                     || str.charAt(i) == '\u00B3' || str.charAt(i) == '\u00A3') {
                 tmp.append(str.charAt(i));
             } else {
-                throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+                throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
             }
         }
         return tmp.toString();

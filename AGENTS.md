@@ -17,7 +17,7 @@ Java systems. Treat it as the fast path; the javadoc and the tests are the sourc
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>1.0.1</version> <!-- check the latest release -->
+  <version>1.4.0</version> <!-- check the latest release -->
 </dependency>
 ```
 
@@ -34,7 +34,6 @@ String svg         = BarcodeGenerator.of("EAN13").toSvg("789100031550");
 String html        = BarcodeGenerator.of("CODE128").toHtml("Bars4J-128", 300, 100);
 String check       = BarcodeGenerator.of("EAN13").checkSum("789100031550"); // "7"
 ```
-
 There is a single entry point: `BarcodeGenerator.of(formatId)` returns an **immutable** generator.
 Apply options with `.with(RenderSpec)`. Every output method throws the **checked**
 `BarcodeException` — always handle it.
@@ -74,7 +73,9 @@ Lookups are **case-insensitive and trimmed**. List all ids with
 | `MATRIX2OF5` | Matrix 2 of 5 | 1D | ✓ | ✓ | |
 | `DATALOGIC2OF5` | Datalogic 2 of 5 | 1D | ✓ | ✓ | |
 | `POSTNET` | PostNet | 1D | ✓ | — | height-coded bars, draws no label |
-| `QRCODE` | QRCode | 2D | — | — | versions 1-40, ECC L/M/Q/H (default M), numeric/alphanumeric/byte/kanji modes |
+| `BOLETO` | Boleto bancário | 1D | ✓ | — | FEBRABAN: I2of5 of exactly 44 digits, general DV (mod 11) at position 5; draws no label |
+| `FEBRABAN` | Boleto bancário (FEBRABAN) | 1D | ✓ | — | alias of `BOLETO` |
+| `QRCODE` | QRCode | 2D | — | — | versions 1-40, ECC L/M/Q/H (default M, auto charset), numeric/alphanumeric/byte/kanji modes |
 | `DATAMATRIX` | Data Matrix | 2D | — | — | ECC200, square + rectangular symbols, ISO-8859-1 input |
 | `PDF417` | PDF417 | 2D | — | — | text/byte/numeric compaction (auto), ECC levels 0-8 |
 | `AZTEC` | Aztec | 2D | — | — | compact/full symbols, auto layer + ECC selection, ECI-aware |
@@ -86,6 +87,18 @@ character is computed and appended internally during encoding).
 **Check-digit duality (important):** for formats with an external check digit the input may be
 given as *payload only* (the digit is computed and appended) or as the *complete code* (the digit
 is validated and kept verbatim; a wrong digit throws `InvalidSymbolException`).
+
+**Optional check digits:** the formats with an *optional* external check digit (Interleaved 2 of 5,
+Standard/IATA/Matrix/Datalogic 2 of 5, Code 11, MSI) accept `withCheckDigit(false)` on
+`BarcodeGenerator` to encode the payload verbatim. EAN, UPC, ITF-14 and BOLETO have a *mandatory*
+check digit: `withCheckDigit(false)` throws `IllegalArgumentException`.
+
+**BOLETO / FEBRABAN:** the FEBRABAN boleto barcode is an Interleaved 2 of 5 symbol of exactly 44
+numeric digits with no I2of5 check digit — the general DV (modulo 11, weights 2-9, result 1 for
+remainders 0/1/10) lives inside the number at position 5. A 43-digit payload gets the DV inserted at
+position 5; a 44-digit code is validated (`InvalidSymbolException` on a wrong DV). No HRI is drawn
+(the linha digitável is printed separately).
+
 UPC conversions: `UpcaEncoder.convertUPCAtoUPCE(...)` and `UpceEncoder.convertUPCEtoUPCA(...)`
 (obtain encoders via `LinearBarcodeFormat` or register-level access; they live in the exported
 `org.bars4j.encode.api`/`org.bars4j.encode.linear` packages — the latter only on the classpath,
@@ -99,11 +112,19 @@ see §9).
 | `toSvg(String)` | `String` | Standalone SVG **document** (XML prologue, fixed canvas) |
 | `toHtml(String)` | `String` | Inline SVG **snippet** for web pages: no prologue, `viewBox` (scales with container), `role="img"`, `aria-label` |
 | `toHtml(String, int w, int h)` | `String` | Same snippet with explicit display size in px (geometry preserved via `viewBox`) |
+| `toPng(String, int dpi)` | `byte[]` | PNG with the DPI stored in the image metadata (pHYs chunk) |
 | `checkSum(String)` | `String` | The external check value; empty string when the format has none |
 | `with(RenderSpec)` | `BarcodeGenerator` | Options for the next render |
+| `withCheckDigit(boolean)` | `BarcodeGenerator` | Turn the optional external check digit on/off (see §3) |
+| `withResolution(int dpi, double xDimMm)` | `BarcodeGenerator` | Linear shortcut: px per module from the print resolution |
+| `withCharset(Charset)` | `BarcodeGenerator` | Byte-mode charset for QRCode (also `AUTO_CHARSET`) and Aztec |
+| `withEcc(QrEccLevel)` | `BarcodeGenerator` | QRCode error correction level (L/M/Q/H) |
 | `format()` | `FormatSpec` | Metadata (id, display name, capabilities) |
 
-All render methods throw `BarcodeException` (checked).
+All render methods throw `BarcodeException` (checked). `withCharset`/`withEcc` throw
+`UnsupportedOperationException` on formats without the corresponding option (Data Matrix, PDF417,
+linear formats); `withCheckDigit` throws `IllegalArgumentException` where the check digit is
+mandatory or absent.
 
 ## 5. RenderSpec (rendering options)
 
@@ -127,22 +148,24 @@ this is intentional DoS hardening, do not bypass it for untrusted input):
 
 | Field | Range |
 |---|---|
-| `barWidth` | 1 … `MAX_BAR_WIDTH` (100) |
-| `barHeight` | 1 … `MAX_BAR_HEIGHT` (10 000) |
-| `moduleSize` | 1 … `MAX_MODULE_SIZE` (100) |
-| `wideRatio` | ≥ 1.0 |
+| `barWidth` | 0 (format default) or 1 … `MAX_BAR_WIDTH` (100) |
+| `barHeight` | 0 (format default) or 1 … `MAX_BAR_HEIGHT` (10 000) |
+| `moduleSize` | 0 (format default) or 1 … `MAX_MODULE_SIZE` (100) |
+| `wideRatio` | 0 (format default) or ≥ 1.0 |
 | `quietZone` | 0 … `MAX_QUIET_ZONE` (100) |
 | `fontSize` | 1 … `MAX_FONT_SIZE` (200) |
 
-Presets: `RenderSpec.linearDefaults()` / `RenderSpec.matrixDefaults()` — both
-`(1, 70, 2.0, 4, BLACK, WHITE, quiet 10, font 14)`. `null` colors fall back to black on white.
+Presets: `RenderSpec.linearDefaults()` / `RenderSpec.matrixDefaults()` — both use `0` (the "use the
+format's registered geometry" sentinel) for the geometry fields, with quiet 10 and font 14.
+`null` colors fall back to black on white.
 
 **Per-kind semantics (avoid wrong expectations):**
 
-- **Linear formats** keep their registered geometry (x-dimension, bar height, wide ratio).
-  From the spec only `foreground`, `background`, `quietZone` and `fontSize` are used;
-  `barWidth`/`barHeight`/`moduleSize` are effectively ignored on this path.
-- **Matrix formats** use `moduleSize` (px per module), `quietZone` (modules per side) and the colors.
+- **Linear formats** keep their registered geometry (x-dimension, bar height, wide ratio) when the
+  spec uses the 0 sentinel. A non-zero `barWidth` (px per narrow module), `barHeight` or
+  `wideRatio` in the spec overrides the registered geometry; `moduleSize` is not used on this path.
+- **Matrix formats** use `moduleSize` (px per module; 0 falls back to the historical default of 4),
+  `quietZone` (modules per side) and the colors.
 - EAN/UPC labels are drawn digit-by-digit in fixed canonical slots, so label geometry is stable
   across platforms and font metrics.
 
@@ -154,7 +177,10 @@ BarcodeException (checked)
     └── UnsupportedTextException  — valid alphabet but not for the chosen mode (e.g. letters on numeric-only)
 ```
 
-- `null`/empty text → `InvalidSymbolException`.
+- `null`/empty text → `InvalidSymbolException` (linear) / `UnsupportedTextException` (matrix).
+- Text starting or ending with **whitespace** → rejected with a checked exception on every format
+  (it almost always indicates a data-entry mistake; inner spaces stay valid where the format
+  accepts them).
 - Unknown format id → **`IllegalArgumentException`** (runtime) from `BarcodeGenerator.of(id)` /
   `BarcodeRegistry.get(id)`. When the id comes from user input, check
   `BarcodeRegistry.getInstance().contains(id)` first.
@@ -170,6 +196,15 @@ BarcodeException (checked)
 - Each symbology accepts only its own alphabet; violations throw `UnsupportedTextException`
   (e.g. digits-only formats, Codabar's `A-D/-.$/+` set, Data Matrix ISO-8859-1 bytes).
   Prefer `CODE39EXT`, `CODE128`, QRCode, Data Matrix (Latin-1) or Aztec (ECI) for arbitrary text.
+- **Codabar start/stop:** A, B, C, D are the start/stop characters. Text that begins and ends with
+  one of them (case-insensitive) uses them as start/stop; other text is wrapped in the historical
+  `A...C` default. `"A40156B"` therefore encodes payload `40156` between A and B.
+- **QRCode charset:** the registered `QRCODE` format uses `QRCodeEncoder.AUTO_CHARSET` — text that
+  fits ISO-8859-1 encodes without an ECI (Latin-1, the historical default); anything else switches
+  to UTF-8 with an ECI announcement, so no character is silently lost. An explicit
+  `withCharset(StandardCharsets.ISO_8859_1)` rejects non-Latin-1 text with
+  `UnsupportedTextException`; `withCharset(StandardCharsets.UTF_8)` always announces ECI 26.
+  `QrEccLevel` (L/M/Q/H) lives in the exported `org.bars4j.encode.api` package.
 - 2D formats auto-select modes/versions; do not pre-compute capacities yourself.
 
 ## 8. Custom formats

@@ -54,7 +54,7 @@ class QRCodeRoundTripTest {
 
     @Test
     void highVersionRoundTrip() throws Exception {
-        String text = "Bars4J ".repeat(200);
+        String text = "Bars4J-".repeat(200);
         BufferedImage image = BarcodeGenerator.of("QRCODE").with(SPEC).toImage(text);
         assertEquals(text, decode(image, Map.of()).getText());
     }

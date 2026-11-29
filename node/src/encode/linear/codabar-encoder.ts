@@ -13,30 +13,58 @@ const CODES_WIDTH = [
 
 const INTER_CHAR = "0";
 const START_CHAR_A = 16;
-const STOP_CHAR_ASTERISC = 18;
+const STOP_CHAR_C = 18;
 
 /**
- * Native Codabar encoder. Ported from the legacy {@code CodabarEncoder} (default start 'A',
- * stop '*').
+ * Native Codabar encoder. Ported from the legacy {@code CodabarEncoder}: A, B, C and D are the
+ * start/stop characters — when the first and last characters of the text are both in
+ * {@code [ABCD]} (case-insensitive) they are used as the start and stop; any other text is
+ * wrapped in the historical {@code A...C} default.
  */
 export class CodabarEncoder implements LinearEncoder {
   encode(text: string): LinearSymbol {
-    if (text.length < 1) {
-      throw new InvalidSymbolException(`[Codabar] Invalid text length (${text.length}).`);
+    if (text == null || text.length < 1) {
+      throw new InvalidSymbolException(`[Codabar] Invalid text length (${text == null ? "null" : text.length}).`);
     }
-    let bits = CODES_WIDTH[START_CHAR_A];
-    for (let i = 0; i < text.length; i++) {
+    let start = START_CHAR_A;
+    let stop = STOP_CHAR_C;
+    let payload = text;
+    if (suppliesStartAndStop(text)) {
+      // The first and last characters are the start/stop: they are not part of the payload.
+      start = startStopIndex(text.charAt(0));
+      stop = startStopIndex(text.charAt(text.length - 1));
+      payload = text.substring(1, text.length - 1);
+      if (payload.length === 0) {
+        throw new InvalidSymbolException(`[Codabar] Invalid text length (${text.length}): start/stop characters need a payload between them.`);
+      }
+    }
+    let bits = CODES_WIDTH[start];
+    for (let i = 0; i < payload.length; i++) {
       bits += INTER_CHAR;
-      bits += CODES_WIDTH[getCharIndex(text.charAt(i))];
+      bits += CODES_WIDTH[getCharIndex(payload.charAt(i))];
     }
     bits += INTER_CHAR;
-    bits += CODES_WIDTH[STOP_CHAR_ASTERISC];
+    bits += CODES_WIDTH[stop];
     return symbol(bits, BitSemantics.WIDE_NARROW_ALTERNATING);
   }
 
   computeCheckSum(_text: string): string {
     return "";
   }
+}
+
+/** True when the first and last characters are both Codabar start/stop characters. */
+function suppliesStartAndStop(text: string): boolean {
+  return text.length >= 2 && isStartStop(text.charAt(0)) && isStartStop(text.charAt(text.length - 1));
+}
+
+function isStartStop(c: string): boolean {
+  const upper = c.toUpperCase();
+  return upper === "A" || upper === "B" || upper === "C" || upper === "D";
+}
+
+function startStopIndex(c: string): number {
+  return 16 + c.toUpperCase().charCodeAt(0) - 65;
 }
 
 function getCharIndex(c: string): number {
@@ -56,5 +84,5 @@ function getCharIndex(c: string): number {
   } else if (c === "+") {
     return 15;
   }
-  throw new InvalidSymbolException(`[Codabar] The text contains not suported chars (${c}).`);
+  throw new InvalidSymbolException(`[Codabar] The text contains unsupported chars (${c}).`);
 }

@@ -27,7 +27,7 @@ public class Standard2of5Encoder implements LinearEncoder {
             }
             bits.append(stopChar);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[Standard2of5] Only numbers suported.");
+            throw new InvalidSymbolException("[Standard2of5] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.WIDE_NARROW_ALTERNATING);
     }
@@ -47,7 +47,7 @@ public class Standard2of5Encoder implements LinearEncoder {
         try {
             return ToFSupport.checkSum(text);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[Standard2of5] Only numbers suported.");
+            throw new InvalidSymbolException("[Standard2of5] Only numbers supported.");
         }
     }
 }

@@ -19,7 +19,7 @@ public final class MatrixRenderer implements BarcodeRenderer {
     @Override
     public BufferedImage toImage(BarcodeSymbol symbol, RenderSpec spec) {
         MatrixSymbol matrix = (MatrixSymbol) symbol;
-        int moduleSize = spec.moduleSize();
+        int moduleSize = effectiveModuleSize(spec);
         int width = (matrix.widthInModules() + 2 * matrix.quietZone()) * moduleSize;
         int height = (matrix.heightInModules() + 2 * matrix.quietZone()) * moduleSize;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
@@ -65,7 +65,7 @@ public final class MatrixRenderer implements BarcodeRenderer {
     @Override
     public String toSvg(BarcodeSymbol symbol, RenderSpec spec) {
         MatrixSymbol matrix = (MatrixSymbol) symbol;
-        int moduleSize = spec.moduleSize();
+        int moduleSize = effectiveModuleSize(spec);
         int width = (matrix.widthInModules() + 2 * matrix.quietZone()) * moduleSize;
         int height = (matrix.heightInModules() + 2 * matrix.quietZone()) * moduleSize;
         String foreground = toHex(spec.foreground().getRGB());
@@ -92,5 +92,15 @@ public final class MatrixRenderer implements BarcodeRenderer {
 
     private static String toHex(int rgb) {
         return String.format("#%06x", rgb & 0xFFFFFF);
+
+    }
+
+    /**
+     * The module size to draw: the spec value, or the historical default of 4 when the spec uses
+     * the 0 sentinel ("use the format's geometry" — matrix symbols have no registered pixel size,
+     * so the sentinel falls back to the historical default).
+     */
+    private static int effectiveModuleSize(RenderSpec spec) {
+        return spec.moduleSize() > 0 ? spec.moduleSize() : 4;
     }
 }

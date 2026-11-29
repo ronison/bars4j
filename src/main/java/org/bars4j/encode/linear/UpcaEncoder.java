@@ -28,13 +28,13 @@ public final class UpcaEncoder implements LinearEncoder {
                 EanSupport.validateCheckDigit("UPCA", text.charAt(11),
                         EanSupport.checkSum("0" + text.substring(0, 11)));
             } catch (NumberFormatException e) {
-                throw new InvalidSymbolException("[UPCA] Only numbers suported.");
+                throw new InvalidSymbolException("[UPCA] Only numbers supported.");
             }
         }
         try {
             return ean13.encode("0" + text);
         } catch (InvalidSymbolException e) {
-            throw new InvalidSymbolException("[UPCA] Only numbers suported.", e);
+            throw new InvalidSymbolException("[UPCA] Only numbers supported.", e);
         }
     }
 
@@ -43,7 +43,7 @@ public final class UpcaEncoder implements LinearEncoder {
         try {
             return EanSupport.checkSum("0" + text);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[UPCA] Only numbers suported.");
+            throw new InvalidSymbolException("[UPCA] Only numbers supported.");
         }
     }
 

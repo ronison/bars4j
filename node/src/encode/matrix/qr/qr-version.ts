@@ -1,4 +1,4 @@
-import { QrEccLevel } from "./qr-ecc-level.ts";
+import { QrEccLevel } from "../../api/qr-ecc-level.ts";
 
 /**
  * QRCode version metadata (versions 1-40).

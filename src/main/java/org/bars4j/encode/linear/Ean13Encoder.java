@@ -36,7 +36,7 @@ public final class Ean13Encoder implements LinearEncoder {
                 digits = text + computeCheckSum(text);
             }
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN13] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN13] Only numbers supported.");
         }
         StringBuilder bits = new StringBuilder();
         try {
@@ -56,7 +56,7 @@ public final class Ean13Encoder implements LinearEncoder {
             }
             bits.append(EanSupport.RIGHT_GUARD);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN13] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN13] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.MODULE_DARK);
     }
@@ -66,7 +66,7 @@ public final class Ean13Encoder implements LinearEncoder {
         try {
             return EanSupport.checkSum(text);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[EAN13] Only numbers suported.");
+            throw new InvalidSymbolException("[EAN13] Only numbers supported.");
         }
     }
 }

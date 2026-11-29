@@ -19,7 +19,7 @@ import org.bars4j.encode.matrix.DataMatrixEncoder;
 import org.bars4j.encode.matrix.PDF417Encoder;
 import org.bars4j.encode.matrix.QRCodeEncoder;
 import org.bars4j.encode.matrix.datamatrix.DataMatrixSymbolInfo;
-import org.bars4j.encode.matrix.qr.QrEccLevel;
+import org.bars4j.encode.api.QrEccLevel;
 import org.bars4j.encode.matrix.qr.QrVersion;
 import org.bars4j.symbol.MatrixSymbol;
 import org.junit.jupiter.api.DynamicTest;
@@ -30,7 +30,7 @@ import org.junit.jupiter.api.TestFactory;
  * Boundary-condition and input-validation tests for the four matrix (2D) formats.
  *
  * <p>Covers the capacity limits (largest fitting symbol / one below), forced-size parameters, the
- * empty-input policy (QRCode and Aztec allow it, Data Matrix and PDF417 do not), charset limits
+ * empty-input policy (all four formats reject it), whitespace boundaries, charset limits
  * (Data Matrix is ISO-8859-1 only) and the guarantee that oversized input surfaces as a checked
  * {@link UnsupportedTextException} rather than a leaked {@link IllegalArgumentException}.
  */
@@ -54,10 +54,11 @@ class MatrixBoundaryTest {
     // -------------------------------------------------------------------------------------------
 
     @Test
-    void qrAcceptsEmptyInput() throws Exception {
-        MatrixSymbol symbol = new QRCodeEncoder().encode("");
-        assertEquals(21, symbol.widthInModules()); // version 1
-        assertNotNull(BarcodeGenerator.of("QRCODE").toImage(""));
+    void qrRejectsEmptyInput() {
+        UnsupportedTextException ex = assertThrows(UnsupportedTextException.class,
+                () -> new QRCodeEncoder().encode(""));
+        assertTrue(ex.getMessage().contains("empty"), ex.getMessage());
+        assertThrows(BarcodeException.class, () -> BarcodeGenerator.of("QRCODE").toImage(""));
     }
 
     @Test
@@ -81,7 +82,9 @@ class MatrixBoundaryTest {
     }
 
     @Test
-    void qrReplacesCharactersOutsideTheConfiguredCharsetInsteadOfFailing() throws Exception {
+    void qrKeepsNonLatin1CharactersWithTheAutoCharset() throws Exception {
+        // The registered QRCODE format uses the auto charset: text that does not fit ISO-8859-1
+        // switches to UTF-8 with an ECI (the 1.3.0 behaviour silently substituted '?').
         assertNotNull(BarcodeGenerator.of("QRCODE").toImage("caf\u00E9 \uD83D\uDE00"));
     }
 
@@ -162,9 +165,11 @@ class MatrixBoundaryTest {
     // -------------------------------------------------------------------------------------------
 
     @Test
-    void aztecAcceptsEmptyInput() throws Exception {
-        assertNotNull(new AztecEncoder().encode(""));
-        assertNotNull(BarcodeGenerator.of("AZTEC").toImage(""));
+    void aztecRejectsEmptyInput() {
+        UnsupportedTextException ex = assertThrows(UnsupportedTextException.class,
+                () -> new AztecEncoder().encode(""));
+        assertTrue(ex.getMessage().contains("empty"), ex.getMessage());
+        assertThrows(BarcodeException.class, () -> BarcodeGenerator.of("AZTEC").toImage(""));
     }
 
     @Test

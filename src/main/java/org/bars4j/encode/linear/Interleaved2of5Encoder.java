@@ -25,7 +25,7 @@ public final class Interleaved2of5Encoder implements LinearEncoder {
         }
         for (int i = 0; i < text.length(); i++) {
             if (!Character.isDigit(text.charAt(i))) {
-                throw new InvalidSymbolException("[Interleaved2of5] Only numbers suported.");
+                throw new InvalidSymbolException("[Interleaved2of5] Only numbers supported.");
             }
         }
         StringBuilder bits = new StringBuilder();
@@ -41,7 +41,7 @@ public final class Interleaved2of5Encoder implements LinearEncoder {
             }
             bits.append(STOP_CHAR);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[Interleaved2of5] Only numbers suported.");
+            throw new InvalidSymbolException("[Interleaved2of5] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.WIDE_NARROW_ALTERNATING);
     }
@@ -51,7 +51,7 @@ public final class Interleaved2of5Encoder implements LinearEncoder {
         try {
             return ToFSupport.checkSum(text);
         } catch (NumberFormatException e) {
-            throw new InvalidSymbolException("[Interleaved2of5] Only numbers suported.");
+            throw new InvalidSymbolException("[Interleaved2of5] Only numbers supported.");
         }
     }
 }

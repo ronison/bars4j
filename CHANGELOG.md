@@ -1,0 +1,78 @@
+# Changelog
+
+All notable changes to Bars4J are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
+[SemVer](https://semver.org/) (public API compatibility).
+
+## [1.4.0] — 2026-11-29
+
+### Fixed
+
+- **QRCode ECI header** (also released as patch 1.3.1): the ECI segment started with the 4-bit
+  terminator `0000` instead of the mode indicator `0111` (ISO/IEC 18004 §7.4.2.2), making every QR
+  with a non-default charset unreadable. UTF-8/UTF-16/ASCII charsets now round-trip with ZXing.
+- **QRCode empty input** now throws `UnsupportedTextException` (it used to produce an empty
+  version-1 symbol); Aztec follows the same policy. Data Matrix and PDF417 already rejected it.
+- **Whitespace boundaries:** text starting or ending with whitespace is rejected with a checked
+  exception on every format (it almost always indicates a data-entry mistake); inner spaces stay
+  valid where the format accepts them.
+- **Codabar start/stop:** A, B, C, D are the Codabar start/stop characters. Text that begins and
+  ends with one of them (case-insensitive) uses them as start/stop (`"A40156B"`, `"C123D"`);
+  other text keeps the historical `A...C` default. A letter in the middle stays rejected.
+- Error messages across the linear encoders: "suported" → "supported".
+
+### Added
+
+- **`withCheckDigit(boolean)`** on `BarcodeGenerator`: turns the external check digit of the
+  *optional* formats (Interleaved 2 of 5, Standard/IATA/Matrix/Datalogic 2 of 5, Code 11, MSI)
+  on or off. EAN, UPC, ITF-14 and BOLETO have a mandatory check digit and reject
+  `withCheckDigit(false)` with `IllegalArgumentException`.
+- **`BOLETO` format** (alias `FEBRABAN`): the FEBRABAN boleto barcode — an Interleaved 2 of 5
+  symbol of exactly 44 numeric digits, general DV (modulo 11, weights 2-9) at position 5,
+  no human-readable label. A 43-digit payload gets the DV inserted at position 5; a 44-digit code
+  is validated. Round-trips with ZXing as ITF.
+- **QR charset and ECC in the public API**: `withCharset(Charset)` (QRCode, Aztec) and
+  `withEcc(QrEccLevel)` on `BarcodeGenerator`. The registered `QRCODE` format uses
+  `QRCodeEncoder.AUTO_CHARSET`: text that fits ISO-8859-1 encodes without an ECI, anything else
+  switches to UTF-8 with an ECI (no more silent `?` substitution). An explicit ISO-8859-1 rejects
+  non-encodable text with `UnsupportedTextException`. `QrEccLevel` moved to the exported
+  `org.bars4j.encode.api` package.
+- **Linear dimensions honoured**: `barWidth` (px per narrow module), `barHeight` and `wideRatio`
+  of the `RenderSpec` are applied by the linear formats when non-zero; `0` is a sentinel meaning
+  "use the format's registered geometry" (the historical behaviour, and what the presets use).
+- **`withResolution(int dpi, double xDimensionMm)`** on `BarcodeGenerator`: computes the px per
+  module from the print resolution (rounded, no anti-aliasing).
+- **`toPng(String text, int dpi)`** on `BarcodeGenerator`: PNG with the DPI stored in the image
+  metadata (pHYs chunk).
+
+### Changed
+
+- Docs: README/AGENTS.md coordinate updated to 1.4.0 with a Maven Central badge; AGENTS.md gained
+  the charset policy, the `BOLETO`/`withCheckDigit` section, the dimension/DPI control, the
+  empty/whitespace policy and an optional-check-digit column in the format table.
+- **Node port parity** (`@bars4j/core` 1.4.0): the TypeScript port mirrors the Java 1.4.0
+  behaviour — QRCode ECI announcement and auto charset, `withCharset`/`withEcc` (with
+  `QrEccLevel` re-exported from the API package), `withCheckDigit` plus the `BOLETO`/`FEBRABAN`
+  format with the positional DV (`applyCheckDigit` hook on `LinearEncoder`), the `RenderSpec`
+  0 sentinel with the linear geometry honoured, whitespace/empty rejection and the Codabar
+  start/stop handling. The QR Kanji golden fixture was regenerated from the registered
+  (auto-charset) Java format.
+
+## [1.3.1] — patch
+
+### Fixed
+
+- QRCode ECI header: the ECI segment started with `0000` (terminator) instead of `0111` (mode
+  indicator), producing unreadable symbols for charsets other than ISO-8859-1.
+
+## [1.3.0]
+
+### Added
+
+- Unified registry/generator API (`BarcodeGenerator.of(id)`), standalone SVG documents and
+  inline-embeddable HTML snippets, self-contained QRCode/Data Matrix/PDF417/Aztec encoders,
+  `RenderSpec` colours/quiet-zone/font-size honoured on every output path, DoS hardening
+  (text-length cap and dimension bounds).
+
+[Unreleased]: https://github.com/ronison/bars4j/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/ronison/bars4j/releases/tag/v1.3.0

@@ -31,7 +31,7 @@ public final class MsiPlesseyEncoder implements LinearEncoder {
             }
             bits.append(STOP_CHAR);
         } catch (Exception e) {
-            throw new InvalidSymbolException("[MSIPlessey] Only numbers suported.");
+            throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
         }
         return LinearBits.symbol(bits.toString(), BitSemantics.MODULE_DARK);
     }
@@ -43,7 +43,7 @@ public final class MsiPlesseyEncoder implements LinearEncoder {
         }
         for (int i = 0; i < text.length(); i++) {
             if (!Character.isDigit(text.charAt(i))) {
-                throw new InvalidSymbolException("[MSIPlessey] Only numbers suported.");
+                throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
             }
         }
         StringBuilder newNumber = new StringBuilder();

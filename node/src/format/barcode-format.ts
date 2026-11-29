@@ -30,4 +30,10 @@ export interface BarcodeFormat {
   toHtml(text: string, spec: RenderSpec, displayWidth: number, displayHeight: number): string;
 
   checkSum(text: string): string;
+
+  /**
+   * Returns a copy of this format with the external check-digit appending turned on or off.
+   * Only formats with an optional check digit support the call (linear formats).
+   */
+  withCheckDigit?(checkDigit: boolean): BarcodeFormat;
 }

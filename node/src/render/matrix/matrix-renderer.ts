@@ -13,7 +13,8 @@ import type { RenderSpec } from "../render-spec.ts";
 export class MatrixRenderer implements BarcodeRenderer {
   toImage(symbol: BarcodeSymbol, spec: RenderSpec): RasterImage {
     const matrix = symbol as MatrixSymbol;
-    const moduleSize = spec.moduleSize;
+    // The 0 sentinel ("use the format's geometry") falls back to the historical default of 4.
+    const moduleSize = spec.moduleSize > 0 ? spec.moduleSize : 4;
     const width = (matrix.widthInModules() + 2 * matrix.quietZone()) * moduleSize;
     const height = (matrix.heightInModules() + 2 * matrix.quietZone()) * moduleSize;
     const image = createRasterImage(width, height, parseArgb(spec.background));
@@ -45,7 +46,8 @@ export class MatrixRenderer implements BarcodeRenderer {
 
   toSvg(symbol: BarcodeSymbol, spec: RenderSpec): string {
     const matrix = symbol as MatrixSymbol;
-    const moduleSize = spec.moduleSize;
+    // The 0 sentinel ("use the format's geometry") falls back to the historical default of 4.
+    const moduleSize = spec.moduleSize > 0 ? spec.moduleSize : 4;
     const width = (matrix.widthInModules() + 2 * matrix.quietZone()) * moduleSize;
     const height = (matrix.heightInModules() + 2 * matrix.quietZone()) * moduleSize;
 

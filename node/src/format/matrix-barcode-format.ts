@@ -1,7 +1,9 @@
 import type { MatrixEncoder } from "../encode/api/matrix-encoder.ts";
+import { InvalidSymbolException } from "../encode/api/invalid-symbol-exception.ts";
 import type { BarcodeRenderer } from "../render/barcode-renderer.ts";
 import type { RasterImage } from "../render/raster-image.ts";
 import type { RenderSpec } from "../render/render-spec.ts";
+import { isDefaultModuleSize } from "../render/render-spec.ts";
 import type { MatrixSymbol } from "../symbol/matrix-symbol.ts";
 import type { BarcodeFormat } from "./barcode-format.ts";
 import type { FormatSpec } from "./format-spec.ts";
@@ -32,16 +34,17 @@ export class MatrixBarcodeFormat implements BarcodeFormat {
   }
 
   toImage(text: string, renderSpec: RenderSpec): RasterImage {
-    return this.renderer.toImage(this.encoder.encode(text), renderSpec);
+    return this.renderer.toImage(this.encoder.encode(this.validated(text)), renderSpec);
   }
 
   toSvg(text: string, renderSpec: RenderSpec): string {
-    const symbol: MatrixSymbol = this.encoder.encode(text);
+    const symbol: MatrixSymbol = this.encoder.encode(this.validated(text));
     const fragment = this.renderer.toSvg(symbol, renderSpec);
     // Width and height are computed separately: not every matrix symbol is square (PDF417 is
     // rectangular), and a square canvas would letterbox the symbol with dead space.
-    const width = (symbol.widthInModules() + 2 * symbol.quietZone()) * renderSpec.moduleSize;
-    const height = (symbol.heightInModules() + 2 * symbol.quietZone()) * renderSpec.moduleSize;
+    const moduleSize = canvasModuleSize(renderSpec);
+    const width = (symbol.widthInModules() + 2 * symbol.quietZone()) * moduleSize;
+    const height = (symbol.heightInModules() + 2 * symbol.quietZone()) * moduleSize;
     // Document assembly mirrors the Java SvgDocument: XML prologue, fixed canvas (no viewBox)
     // and the inline-SVG fallback text.
     return `<?xml version="1.0" encoding="UTF-8" standalone="no" ?>\n`
@@ -65,12 +68,13 @@ export class MatrixBarcodeFormat implements BarcodeFormat {
   toHtml(text: string, renderSpec: RenderSpec, displayWidth: number, displayHeight: number): string;
 
   toHtml(text: string, renderSpec: RenderSpec, displayWidth = -1, displayHeight = -1): string {
-    const symbol: MatrixSymbol = this.encoder.encode(text);
+    const symbol: MatrixSymbol = this.encoder.encode(this.validated(text));
     const fragment = this.renderer.toSvg(symbol, renderSpec);
     // Width and height are computed separately: not every matrix symbol is square (PDF417 is
     // rectangular), and a square canvas would letterbox the symbol with dead space.
-    const width = (symbol.widthInModules() + 2 * symbol.quietZone()) * renderSpec.moduleSize;
-    const height = (symbol.heightInModules() + 2 * symbol.quietZone()) * renderSpec.moduleSize;
+    const moduleSize = canvasModuleSize(renderSpec);
+    const width = (symbol.widthInModules() + 2 * symbol.quietZone()) * moduleSize;
+    const height = (symbol.heightInModules() + 2 * symbol.quietZone()) * moduleSize;
     return htmlSnippet(width, height, displayWidth, displayHeight,
       this.specValue.displayName + " " + text, fragment);
   }
@@ -78,4 +82,24 @@ export class MatrixBarcodeFormat implements BarcodeFormat {
   checkSum(text: string): string {
     return this.encoder.computeCheckSum(text);
   }
+
+  /**
+   * Leading/trailing whitespace almost always indicates a data-entry mistake and would otherwise
+   * silently encode into the symbol; inner spaces stay valid where the format accepts them.
+   */
+  private validated(text: string): string {
+    if (text != null && text.length > 0
+        && (/\s/.test(text.charAt(0)) || /\s/.test(text.charAt(text.length - 1)))) {
+      throw new InvalidSymbolException(`[${this.specValue.id}] Text must not start or end with whitespace.`);
+    }
+    return text;
+  }
+}
+
+/**
+ * The pixel size of one module for canvas computation: the spec value, or the historical
+ * default of 4 when the spec uses the 0 sentinel ("use the format's geometry").
+ */
+function canvasModuleSize(renderSpec: RenderSpec): number {
+  return isDefaultModuleSize(renderSpec) ? 4 : renderSpec.moduleSize;
 }

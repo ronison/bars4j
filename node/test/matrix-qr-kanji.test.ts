@@ -2,14 +2,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { QRCodeEncoder } from "../src/index.ts";
+import { QrEccLevel } from "../src/encode/api/qr-ecc-level.ts";
 import { readMatrixFixture } from "./matrix-fixtures.ts";
 
 /**
  * Kanji-mode conformance: exercises the Shift-JIS based densest-mode selection (the only QRCode
- * data mode not already covered by the ASCII fixtures).
+ * data mode not already covered by the ASCII fixtures). The auto charset resolves kanji text to
+ * UTF-8 with an ECI announcement, matching the registered QRCODE format used by the Java fixture.
  */
 test("QRCODE kanji mode matches golden", () => {
-  const symbol = new QRCodeEncoder().encode("\u3053\u3093\u306B\u3061\u306F\u4E16\u754C");
+  const symbol = new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET).encode("\u3053\u3093\u306B\u3061\u306F\u4E16\u754C");
   const fixture = readMatrixFixture("QRCODE", 6);
 
   assert.equal(symbol.widthInModules(), fixture.width);

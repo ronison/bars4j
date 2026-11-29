@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
+import org.bars4j.encode.api.QrEccLevel;
 import org.bars4j.encode.api.UnsupportedTextException;
 import org.bars4j.encode.matrix.AztecEncoder;
 import org.bars4j.encode.matrix.DataMatrixEncoder;
@@ -81,8 +82,8 @@ class MatrixEncoderSpecTest {
     @Test
     void qrEncodesFullwidthDigits() throws Exception {
         // Fullwidth digits are not ASCII 0-9: they must take the byte (ECI) path, not corrupt
-        // the numeric encoder.
-        QRCodeEncoder encoder = new QRCodeEncoder();
+        // the numeric encoder. The auto charset switches to UTF-8 for text outside Latin-1.
+        QRCodeEncoder encoder = new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET, null);
         MatrixSymbol symbol = encoder.encode("１２３");
         assertNotNull(symbol);
         assertTrue(symbol.modules().length > 0);
@@ -90,7 +91,7 @@ class MatrixEncoderSpecTest {
 
     @Test
     void qrEncodesUtf8TextWithEci() throws Exception {
-        QRCodeEncoder encoder = new QRCodeEncoder();
+        QRCodeEncoder encoder = new QRCodeEncoder(QrEccLevel.M, QRCodeEncoder.AUTO_CHARSET, null);
         assertNotNull(encoder.encode("你好"));
     }
 

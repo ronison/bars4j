@@ -92,7 +92,7 @@ public class Code93Encoder implements LinearEncoder {
         } else if (c == '\u00A3') { // special char (+)
             return 46;
         }
-        throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+        throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
     }
 
     protected char getChar(byte c) throws InvalidSymbolException {
@@ -123,6 +123,6 @@ public class Code93Encoder implements LinearEncoder {
         } else if (c == 46) {
             return '\u00A3';
         }
-        throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+        throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
     }
 }

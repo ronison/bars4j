@@ -114,7 +114,7 @@ public final class Code128Encoder implements LinearEncoder {
 
     private static int getCode(byte s) throws InvalidSymbolException {
         if (s < 32 || s > 126) {
-            throw new InvalidSymbolException("[Code128] The text contains unsuported chars.");
+            throw new InvalidSymbolException("[Code128] The text contains unsupported chars.");
         }
         return s - 32;
     }

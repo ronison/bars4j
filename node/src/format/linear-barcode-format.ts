@@ -1,4 +1,4 @@
-import { completeLength, type LinearEncoder } from "../encode/api/barcode-encoder.ts";
+import { applyCheckDigit, completeLength, type LinearEncoder } from "../encode/api/barcode-encoder.ts";
 import { InvalidSymbolException } from "../encode/api/invalid-symbol-exception.ts";
 import type { LinearRenderer } from "../render/linear/linear-renderer.ts";
 import type { LinearTextRenderer } from "../render/linear/linear-text-renderer.ts";
@@ -8,7 +8,7 @@ import {
   parseArgb,
   type RasterImage,
 } from "../render/raster-image.ts";
-import { renderSpec, type RenderSpec } from "../render/render-spec.ts";
+import { renderSpec, isDefaultBarWidth, isDefaultBarHeight, isDefaultWideRatio, type RenderSpec } from "../render/render-spec.ts";
 import type { LinearSymbol } from "../symbol/linear-symbol.ts";
 import type { BarcodeFormat } from "./barcode-format.ts";
 import type { FormatSpec } from "./format-spec.ts";
@@ -44,6 +44,11 @@ export function setMaxTextLength(value: number): void {
 /** Restores the default text-length cap. */
 export function resetMaxTextLength(): void {
   maxTextLengthValue = DEFAULT_MAX_TEXT_LENGTH;
+}
+
+/** Mirrors {@code Character.isWhitespace} for the characters relevant to barcode input. */
+function isWhitespace(c: string): boolean {
+  return /\s/.test(c);
 }
 
 const FONT_SIZE = 14;
@@ -149,6 +154,27 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     );
   }
 
+  /**
+   * Returns a copy of this format with the external check-digit appending turned on or off.
+   * Only formats with an <em>optional</em> check digit accept {@code false}: for the mandatory
+   * ones (EAN, UPC, ITF-14, BOLETO) the check digit is part of the symbology's definition.
+   *
+   * @throws Error when the format has no external check digit at all, or its check digit is
+   *               mandatory and {@code checkDigit} is false
+   */
+  withCheckDigit(checkDigit: boolean): LinearBarcodeFormat {
+    if (!checkDigit && this.checkDigitFlag && completeLength(this.encoder) >= 0) {
+      throw new Error(`Format ${this.specValue.id} has a mandatory check digit: it cannot be turned off`);
+    }
+    if (!checkDigit && !this.checkDigitFlag) {
+      throw new Error(`Format ${this.specValue.id} has no external check digit to turn off`);
+    }
+    if (checkDigit === this.checkDigitFlag) {
+      return this;
+    }
+    return this.withOptions({ ...this.options(), checkDigit });
+  }
+
   id(): string {
     return this.specValue.id;
   }
@@ -162,6 +188,12 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     if (text == null || text.length === 0) {
       throw new InvalidSymbolException(`[${this.specValue.id}] Invalid text length (0).`);
     }
+    // Leading/trailing whitespace almost always indicates a data-entry mistake and would
+    // otherwise silently encode into the symbol; inner spaces stay valid where the format
+    // accepts them.
+    if (isWhitespace(text.charAt(0)) || isWhitespace(text.charAt(text.length - 1))) {
+      throw new InvalidSymbolException(`[${this.specValue.id}] Text must not start or end with whitespace.`);
+    }
     if (text.length > maxTextLengthValue) {
       throw new InvalidSymbolException(
         `[${this.specValue.id}] Text length (${text.length}) exceeds the maximum of ${maxTextLengthValue}.`,
@@ -174,7 +206,7 @@ export class LinearBarcodeFormat implements BarcodeFormat {
         // The caller already supplied the complete code (payload + check digit): keep it verbatim.
         code = text;
       } else {
-        code = text + this.encoder.computeCheckSum(text);
+        code = applyCheckDigit(this.encoder, text);
       }
       if (this.showCheckDigitFlag) {
         label = code;
@@ -185,12 +217,17 @@ export class LinearBarcodeFormat implements BarcodeFormat {
 
   /**
    * Builds the internal render spec from this format's geometry, taking the colours from the
-   * user-provided spec when given (port of the Java {@code internalSpec(RenderSpec)}).
+   * user-provided spec when given. The geometry fields of the spec (barWidth, barHeight,
+   * wideRatio) honour the user value when non-zero, falling back to the format's registered
+   * geometry (the 0 sentinel) — port of the Java {@code internalSpec(RenderSpec)}.
    */
   private internalSpec(userSpec?: RenderSpec): RenderSpec {
     const foreground = userSpec?.foreground ?? "#000000";
     const background = userSpec?.background ?? "#ffffff";
-    return renderSpec(1, this.barHeightValue, this.wideToNarrow, 1, foreground, background);
+    const userBarWidth = userSpec && !isDefaultBarWidth(userSpec) ? userSpec.barWidth : 1;
+    const userBarHeight = userSpec && !isDefaultBarHeight(userSpec) ? userSpec.barHeight : this.barHeightValue;
+    const userWideRatio = userSpec && !isDefaultWideRatio(userSpec) ? userSpec.wideRatio : this.wideToNarrow;
+    return renderSpec(userBarWidth, userBarHeight, userWideRatio, 1, foreground, background);
   }
 
   toImage(text: string, userSpec?: RenderSpec): RasterImage {

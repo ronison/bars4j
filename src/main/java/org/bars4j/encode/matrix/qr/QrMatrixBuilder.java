@@ -1,5 +1,7 @@
 package org.bars4j.encode.matrix.qr;
 
+import org.bars4j.encode.api.QrEccLevel;
+
 /**
  * Renders a QRCode symbol: function patterns, codeword placement, data masking and the
  * BCH-protected format/version markers.

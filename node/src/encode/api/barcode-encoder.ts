@@ -27,9 +27,23 @@ export interface LinearEncoder extends BarcodeEncoder<LinearSymbol> {
    * format is variable length or has no external check value.
    */
   completeLength?(): number;
+
+  /**
+   * Appends the format's external check value to the payload (the default mirrors the Java
+   * behaviour of appending at the end). Formats with a positional check digit (BOLETO) override it.
+   */
+  applyCheckDigit?(text: string): string;
 }
 
 /** Effective complete length of a linear encoder (mirrors the Java default of -1). */
 export function completeLength(encoder: LinearEncoder): number {
   return encoder.completeLength ? encoder.completeLength() : -1;
+}
+
+/**
+ * Appends the encoder's external check value, using the optional {@link LinearEncoder.applyCheckDigit}
+ * hook when provided (mirrors the Java default of appending at the end).
+ */
+export function applyCheckDigit(encoder: LinearEncoder, text: string): string {
+  return encoder.applyCheckDigit ? encoder.applyCheckDigit(text) : text + encoder.computeCheckSum(text);
 }

@@ -9,8 +9,8 @@ import { QrMode } from "./qr-mode.ts";
  * Port of {@code org.bars4j.encode.matrix.qr.QrSegmentEncoder}.
  */
 
-/** The byte-mode charsets supported by the encoder. */
-export type QrCharset = "ISO-8859-1" | "UTF-8";
+/** The byte-mode charsets supported by the encoder ("AUTO" is the pick-per-text sentinel). */
+export type QrCharset = "ISO-8859-1" | "UTF-8" | "AUTO";
 
 /** Characters of alphanumeric mode, listed in their 6-bit code order (ISO/IEC 18004). */
 export const ALPHANUMERIC_CHARSET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
@@ -83,6 +83,27 @@ export function encodeText(text: string, charset: QrCharset): Uint8Array {
     bytes[i] = code <= 0xff ? code : 0x3f;
   }
   return bytes;
+}
+
+/** True when every character of the text is encodable in ISO-8859-1. */
+export function fitsLatin1(text: string): boolean {
+  for (let i = 0; i < text.length; i++) {
+    if (text.charCodeAt(i) > 0xff) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** ECI designator announced before the byte segments, or {@code null} for none. */
+export function eciDesignatorFor(charset: QrCharset): number | null {
+  if (charset === "UTF-8") {
+    return 26; // ECI 26: UTF-8
+  }
+  if (charset === "ISO-8859-1") {
+    return null; // the historical default, announced implicitly
+  }
+  return null; // the AUTO sentinel resolves per text before reaching byte mode
 }
 
 export class QrSegmentEncoder {

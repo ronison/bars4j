@@ -1,12 +1,16 @@
 package org.bars4j.encode.matrix;
 
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CharsetEncoder;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 
 import org.bars4j.encode.api.MatrixEncoder;
+import org.bars4j.encode.api.QrEccLevel;
 import org.bars4j.encode.api.UnsupportedTextException;
 import org.bars4j.encode.matrix.qr.QrBitStream;
 import org.bars4j.encode.matrix.qr.QrDataBlocks;
-import org.bars4j.encode.matrix.qr.QrEccLevel;
 import org.bars4j.encode.matrix.qr.QrMatrixBuilder;
 import org.bars4j.encode.matrix.qr.QrSegment;
 import org.bars4j.encode.matrix.qr.QrSegmentEncoder;
@@ -17,10 +21,33 @@ import org.bars4j.symbol.MatrixSymbol;
  * Self-contained QRCode encoder (versions 1-40, ECC levels L/M/Q/H, numeric/alphanumeric/byte
  * modes, with ECI announcement for non-default character sets). No runtime dependency on any
  * external QR library.
+ *
+ * <p>Character set handling: the historical default is ISO-8859-1. {@link #AUTO_CHARSET} lets the
+ * encoder pick per text: ISO-8859-1 when the text fits it, UTF-8 (announced with an ECI) when it
+ * does not, so no character is silently lost. An explicit ISO-8859-1 rejects non-encodable text
+ * with a checked {@link UnsupportedTextException} instead of substituting {@code ?}.
  */
 public final class QRCodeEncoder implements MatrixEncoder {
 
     private static final int QUIET_ZONE = 4;
+
+    /** Charset sentinel: pick ISO-8859-1 per text, falling back to UTF-8 with an ECI. */
+    public static final Charset AUTO_CHARSET = new Charset("Bars4J-Auto", null) {
+        @Override
+        public boolean contains(Charset cs) {
+            return false;
+        }
+
+        @Override
+        public CharsetDecoder newDecoder() {
+            throw new UnsupportedOperationException("AUTO_CHARSET is an encoder-side sentinel only");
+        }
+
+        @Override
+        public CharsetEncoder newEncoder() {
+            throw new UnsupportedOperationException("AUTO_CHARSET is an encoder-side sentinel only");
+        }
+    };
 
     private final QrEccLevel eccLevel;
     private final Charset charset;
@@ -40,6 +67,16 @@ public final class QRCodeEncoder implements MatrixEncoder {
         this.forcedVersion = forcedVersion;
     }
 
+    /** Returns a copy of this encoder with the given character set. */
+    public QRCodeEncoder withCharset(Charset charset) {
+        return new QRCodeEncoder(eccLevel, charset, forcedVersion);
+    }
+
+    /** Returns a copy of this encoder with the given error correction level. */
+    public QRCodeEncoder withEcc(QrEccLevel eccLevel) {
+        return new QRCodeEncoder(eccLevel, charset, forcedVersion);
+    }
+
     public QrEccLevel eccLevel() {
         return eccLevel;
     }
@@ -49,15 +86,20 @@ public final class QRCodeEncoder implements MatrixEncoder {
         if (text == null) {
             throw new UnsupportedTextException("Text must not be null");
         }
-        QrSegment segment = QrSegmentEncoder.encode(text, charset);
-        QrVersion version = chooseVersion(segment, eciDesignator());
+        if (text.isEmpty()) {
+            throw new UnsupportedTextException("Text must not be empty");
+        }
+        Charset effective = effectiveCharset(text);
+        QrSegment segment = QrSegmentEncoder.encode(text, effective);
+        QrVersion version = chooseVersion(segment, eciDesignator(effective));
         QrVersion.EcBlocks ecBlocks = version.ecBlocks(eccLevel);
 
         QrBitStream stream = new QrBitStream();
-        if (eciDesignator() != null) {
-            // ECI segment: mode 0000, 8-bit assignment number (ISO/IEC 18004 §F).
-            stream.append(0, 4);
-            stream.append(eciDesignator(), 8);
+        Integer eci = eciDesignator(effective);
+        if (eci != null) {
+            // ECI segment: mode 0111, 8-bit assignment number (ISO/IEC 18004 §7.4.2.2).
+            stream.append(0b0111, 4);
+            stream.append(eci, 8);
         }
         segment.appendTo(stream, version.versionNumber());
         stream.padToCapacity(ecBlocks.totalDataCodewords());
@@ -68,9 +110,36 @@ public final class QRCodeEncoder implements MatrixEncoder {
         return new MatrixSymbol(modules, QUIET_ZONE);
     }
 
+    /** The character set used for the given text (resolves the auto sentinel per text). */
+    private Charset effectiveCharset(String text) throws UnsupportedTextException {
+        if (AUTO_CHARSET.equals(charset)) {
+            return fitsLatin1(text) ? QrSegmentEncoder.defaultCharset() : StandardCharsets.UTF_8;
+        }
+        if (StandardCharsets.ISO_8859_1.equals(charset) && !fitsLatin1(text)) {
+            // An explicit ISO-8859-1 must not silently substitute '?': reject instead.
+            throw new UnsupportedTextException(
+                    "Text cannot be encoded in ISO-8859-1; choose a charset that covers it");
+        }
+        return charset;
+    }
+
+    /** True when every character of the text is encodable in ISO-8859-1. */
+    private static boolean fitsLatin1(String text) {
+        CharsetEncoder encoder = StandardCharsets.ISO_8859_1.newEncoder()
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .onMalformedInput(CodingErrorAction.REPORT);
+        return encoder.canEncode(text);
+    }
+
     /** The ECI designator announced before the data segments, or {@code null} for none. */
-    private Integer eciDesignator() {
-        return QrSegmentEncoder.eciDesignatorFor(charset);
+    private Integer eciDesignator(Charset effective) {
+        Integer designator = QrSegmentEncoder.eciDesignatorFor(effective);
+        if (designator != null && designator > 127) {
+            // Designations above 127 need a 2- or 3-byte encoding (ISO/IEC 18004 §7.4.2.2);
+            // the single-byte header below only supports 0-127.
+            throw new IllegalArgumentException("ECI designator too large for a single-byte header: " + designator);
+        }
+        return designator;
     }
 
     @Override

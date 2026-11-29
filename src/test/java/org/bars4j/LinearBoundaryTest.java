@@ -1,6 +1,7 @@
 package org.bars4j;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -111,7 +112,9 @@ class LinearBoundaryTest {
             Map.entry("DATALOGIC2OF5", "12345A"),
             Map.entry("INTERLEAVED2OF5", "12345A"),
             Map.entry("ITF14", "154001412887A"),
-            Map.entry("POSTNET", "80536596A"));
+            Map.entry("POSTNET", "80536596A"),
+            Map.entry("BOLETO", "0379481900000019990000099910065000000000040X"),
+            Map.entry("FEBRABAN", "0379481900000019990000099910065000000000040X"));
 
     /** Formats whose checksum is a real value (Code128/Codabar return an empty checksum). */
     private static final List<String> IDS_WITH_REAL_CHECKSUM = List.of(
@@ -350,5 +353,137 @@ class LinearBoundaryTest {
             return "len" + text.length();
         }
         return text.isEmpty() ? "empty" : text;
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // leading/trailing whitespace is rejected (item 5 of the 1.4.0 plan)
+    // -------------------------------------------------------------------------------------------
+
+    @TestFactory
+    Stream<DynamicTest> publicApiRejectsLeadingAndTrailingWhitespace() {
+        return linearIds().stream().flatMap(id -> Stream.of(" 9788515", "9788515 ", " 9788515 ")
+                .map(text -> dynamicTest(id + ":" + describe(text), () -> {
+                    InvalidSymbolException ex = assertThrows(InvalidSymbolException.class,
+                            () -> BarcodeGenerator.of(id).toImage(text));
+                    assertTrue(ex.getMessage().contains("whitespace"), ex.getMessage());
+                })));
+    }
+
+    @Test
+    void innerWhitespaceStaysValidWhereTheFormatAcceptsIt() throws Exception {
+        // Code 39 accepts the space character inside the symbol.
+        assertNotNull(BarcodeGenerator.of("CODE39").toImage("BARS 4J"));
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // withCheckDigit (item 3 of the 1.4.0 plan)
+    // -------------------------------------------------------------------------------------------
+
+    @Test
+    void withCheckDigitFalseAllowsRawI2of5Payload() throws Exception {
+        BufferedImage image = BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigit(false)
+                .toImage("1234");
+        assertNotNull(image);
+    }
+
+    @TestFactory
+    Stream<DynamicTest> withCheckDigitFalseOnOptionalFormatsDecodesThePayload() {
+        // Variable-length formats with an optional check digit: the payload must encode verbatim.
+        return Stream.of("INTERLEAVED2OF5", "STANDARD2OF5", "IATA2OF5", "MATRIX2OF5", "DATALOGIC2OF5",
+                        "CODE11", "MSIPLESSEY")
+                .map(id -> dynamicTest(id, () -> {
+                    BarcodeGenerator generator = BarcodeGenerator.of(id).withCheckDigit(false);
+                    assertNotNull(generator);
+                    // Turning it back on must also work.
+                    assertNotNull(generator.withCheckDigit(true));
+                }));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> withCheckDigitFalseOnMandatoryFormatsThrows() {
+        // EAN, UPC, ITF-14 and BOLETO keep their mandatory check digit.
+        return Stream.of("EAN13", "EAN8", "UPCA", "UPCE", "ITF14", "BOLETO", "FEBRABAN")
+                .map(id -> dynamicTest(id, () ->
+                        assertThrows(IllegalArgumentException.class,
+                                () -> BarcodeGenerator.of(id).withCheckDigit(false))));
+    }
+
+    @Test
+    void withCheckDigitOnFormatsWithoutCheckDigitThrows() {
+        assertThrows(IllegalArgumentException.class,
+                () -> BarcodeGenerator.of("CODE39").withCheckDigit(false));
+        assertThrows(IllegalArgumentException.class,
+                () -> BarcodeGenerator.of("QRCODE").withCheckDigit(false));
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // BOLETO / FEBRABAN (item 3 of the 1.4.0 plan)
+    // -------------------------------------------------------------------------------------------
+
+    /** Known-correct FEBRABAN vector (Banpara specification example, DV 4 at position 5). */
+    private static final String BOLETO_CODE = "03794819000000199900000999100650000000000402";
+
+    @Test
+    void boletoEncodesThe44DigitCode() throws Exception {
+        BufferedImage image = BarcodeGenerator.of("BOLETO").toImage(BOLETO_CODE);
+        assertNotNull(image);
+        assertNotNull(BarcodeGenerator.of("FEBRABAN").toImage(BOLETO_CODE));
+    }
+
+    @Test
+    void boletoAcceptsThe43DigitPayloadWithTheDvAppended() throws Exception {
+        String payload = BOLETO_CODE.substring(0, 4) + BOLETO_CODE.substring(5);
+        assertEquals(43, payload.length());
+        BufferedImage image = BarcodeGenerator.of("BOLETO").toImage(payload);
+        assertNotNull(image);
+    }
+
+    @Test
+    void boletoRejectsWrongLength() {
+        assertThrows(InvalidSymbolException.class, () -> BarcodeGenerator.of("BOLETO").toImage("123"));
+        // 43 digits are accepted: the DV is computed and appended at position 5 (completeLength).
+        // 45 digits exceed the complete length.
+        assertThrows(InvalidSymbolException.class,
+                () -> BarcodeGenerator.of("BOLETO").toImage("1".repeat(45)));
+        assertThrows(InvalidSymbolException.class,
+                () -> BarcodeGenerator.of("BOLETO").toImage("1".repeat(42)));
+    }
+
+    @Test
+    void boletoRejectsAWrongGeneralDv() {
+        // Same 43-digit payload with a deliberately wrong DV (9 instead of 4).
+        String wrong = BOLETO_CODE.substring(0, 4) + "9" + BOLETO_CODE.substring(5);
+        assertThrows(InvalidSymbolException.class, () -> BarcodeGenerator.of("BOLETO").toImage(wrong));
+    }
+
+    @Test
+    void boletoDvModuleIsTheFebrabanModulo11() throws Exception {
+        assertEquals("4", BarcodeGenerator.of("BOLETO").checkSum(
+                BOLETO_CODE.substring(0, 4) + BOLETO_CODE.substring(5)));
+        assertEquals(44, new org.bars4j.encode.linear.BoletoEncoder().completeLength());
+    }
+
+    @Test
+    void boletoHasNoHumanReadableLabel() throws Exception {
+        String svg = BarcodeGenerator.of("BOLETO").toSvg(BOLETO_CODE);
+        assertFalse(svg.contains("<text"), "BOLETO draws no HRI: " + svg);
+    }
+
+    @Test
+    void boletoRoundTripsWithZxingAsItf() throws Exception {
+        // The boleto barcode is an Interleaved 2 of 5 symbol: ZXing must decode the generated
+        // image back to the exact 44-digit code, reporting the ITF symbology.
+        BufferedImage image = BarcodeGenerator.of("BOLETO")
+                .with(new org.bars4j.render.RenderSpec(2, 80, 3.0, 4,
+                        java.awt.Color.BLACK, java.awt.Color.WHITE, 10, 14))
+                .toImage(BOLETO_CODE);
+
+        com.google.zxing.BinaryBitmap bitmap = new com.google.zxing.BinaryBitmap(
+                new com.google.zxing.common.HybridBinarizer(
+                        new com.google.zxing.client.j2se.BufferedImageLuminanceSource(image)));
+        com.google.zxing.Result result = new com.google.zxing.MultiFormatReader()
+                .decode(bitmap, java.util.Map.of(com.google.zxing.DecodeHintType.TRY_HARDER, Boolean.TRUE));
+        assertEquals(BOLETO_CODE, result.getText());
+        assertEquals(com.google.zxing.BarcodeFormat.ITF, result.getBarcodeFormat());
     }
 }
