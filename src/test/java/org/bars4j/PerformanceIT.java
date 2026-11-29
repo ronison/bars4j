@@ -36,7 +36,9 @@ class PerformanceIT {
             "QRCODE", 1_200.0,
             "DATAMATRIX", 12_000.0,
             "PDF417", 8_000.0,
-            "AZTEC", 6_000.0);
+            // AZTEC is the most JIT-sensitive encoder: shared CI runners have measured as low as
+            // ~5.5k ops/s against ~19k on a developer machine. The budget stays well below both.
+            "AZTEC", 5_000.0);
 
     private static final double MIN_OPS_PER_SEC_DEFAULT = 1_000.0;
     private static final double MIN_OPS_PER_SEC_1D = 2_000.0;
