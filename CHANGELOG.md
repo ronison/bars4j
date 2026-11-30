@@ -4,6 +4,22 @@ All notable changes to Bars4J are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/) (public API compatibility).
 
+## [Unreleased]
+
+### Fixed
+
+- **`withFixedLength` now applies to the complete code**: a payload more than one check value
+  short was completed and encoded (`withFixedLength(44)` accepted 41 digits as a 42-digit
+  "boleto"); with the check digit off, shorter text was not checked at all. Both are rejected now.
+- **`withCheckDigitSpec` no longer silently ignored or rewriting data**: mandatory check digits
+  (EAN, UPC, ITF-14) reject a spec (it changed the GTIN content), and formats without an external
+  check digit turned on (Code 39, Codabar, or after `withCheckDigit(false)`) reject it instead of
+  ignoring it. `withCheckDigit(false)` drops a previously set spec.
+- **`CheckDigitSpec.compute` validates the payload**: non-numeric input used to yield a wrong digit
+  in Java and `"NaN"` in Node; a 44-digit code with a letter was reported as a wrong DV.
+- **Node `BarcodeGenerator.withCheckDigit` had no effect**: the copy returned by the format was
+  discarded and the generator itself returned.
+
 ## [2.0.0] — 2026-11-29
 
 ### Removed

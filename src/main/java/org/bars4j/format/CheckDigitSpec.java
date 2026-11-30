@@ -115,6 +115,9 @@ public final class CheckDigitSpec {
      * @throws InvalidSymbolException when the payload is too short for this spec
      */
     public String compute(String payload) throws BarcodeException {
+        if (kind != Kind.NONE) {
+            requireDigits(payload);
+        }
         switch (kind) {
             case NONE:
                 return "";
@@ -142,6 +145,20 @@ public final class CheckDigitSpec {
             return payload.substring(0, position - 1) + dv + payload.substring(position - 1);
         }
         return payload + compute(payload);
+    }
+
+    /** Rejects null or non-numeric payloads (the arithmetic would otherwise produce garbage). */
+    private static void requireDigits(String payload) throws InvalidSymbolException {
+        if (payload == null) {
+            throw new InvalidSymbolException("Check-digit payload must not be null.");
+        }
+        for (int i = 0; i < payload.length(); i++) {
+            char c = payload.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new InvalidSymbolException("Check-digit payload must be numeric (found '" + c
+                        + "' at position " + (i + 1) + ").");
+            }
+        }
     }
 
     /** The value of a positional check digit over the complete code without it. */

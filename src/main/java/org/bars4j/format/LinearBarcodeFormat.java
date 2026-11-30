@@ -138,9 +138,22 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
      * {@code withCheckDigitSpec(CheckDigitSpec.positionalMod11(5))} and
      * {@code withFixedLength(44)}. A {@code null} spec restores the encoder's own strategy.
      *
+     * <p>A spec can only replace an <em>optional</em> check digit that is turned on: formats with a
+     * mandatory one (EAN, UPC, ITF-14) and formats without an external check digit (Code 39,
+     * Codabar, or after {@code withCheckDigit(false)}) reject it instead of silently ignoring it.
+     *
      * @param checkDigitSpec the strategy, or {@code null} to use the encoder's own
+     * @throws IllegalArgumentException when the format's check digit is mandatory or turned off
      */
     public LinearBarcodeFormat withCheckDigitSpec(CheckDigitSpec checkDigitSpec) {
+        if (checkDigitSpec != null && encoder.completeLength() >= 0) {
+            throw new IllegalArgumentException("Format " + spec.id()
+                    + " has a mandatory check digit: it cannot be replaced");
+        }
+        if (checkDigitSpec != null && !checkDigit) {
+            throw new IllegalArgumentException("Format " + spec.id()
+                    + " has no external check digit turned on: a check-digit spec would be ignored");
+        }
         return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
                 wideToNarrow, checkDigit, showCheckDigit, showText, textGap, checkDigitSpec, fixedLength);
     }
@@ -209,10 +222,13 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         if (checkDigit == this.checkDigit) {
             return this;
         }
-        LinearOptions o = options();
-        return withOptions(new LinearOptions(o.xDimensionMm(), o.barHeightMm(), o.wideRatio(),
-                checkDigit, o.showCheckDigit(), o.showText()));
+        // Turning the check digit off also drops a format-level spec (it would otherwise be kept
+        // but silently ignored).
+        return new LinearBarcodeFormat(encoder, renderer, textRenderer, spec, module, barHeightMm,
+                wideToNarrow, checkDigit, showCheckDigit, showText, textGap,
+                checkDigit ? checkDigitSpec : null, fixedLength);
     }
+
     /** The effective text-length cap for this format. */
     public static int maxTextLength() {
         return defaultMaxTextLength;
@@ -285,6 +301,14 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
             if (showCheckDigit) {
                 label = code;
             }
+        }
+        // The fixed length applies to the complete code: a payload that is more than one check
+        // value short (e.g. 41 digits for a 44-digit boleto) must not slip through.
+        if (fixedLength != null && code.length() != fixedLength) {
+            String hint = checkDigit && (checkDigitSpec == null || checkDigitSpec.present())
+                    ? " (or " + (fixedLength - 1) + " without the check digit)" : "";
+            throw new InvalidSymbolException("[" + spec.id() + "] Invalid text length (" + text.length()
+                    + "): exactly " + fixedLength + " characters are required" + hint + ".");
         }
         return new String[]{code, label};
     }

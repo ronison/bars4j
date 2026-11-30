@@ -121,6 +121,65 @@ class GranularConfigTest {
                 org.bars4j.format.BarcodeRegistry.getInstance().get("INTERLEAVED2OF5")).checkDigitSpec());
     }
 
+    // --- 2.0.1 fixes -------------------------------------------------------------------------
+
+    @Test
+    void fixedLengthRejectsAPayloadMoreThanOneDigitShort() {
+        // 41 digits + DV = 42: an even, encodable I2of5 that must not pass as a 44-digit boleto.
+        assertThrows(BarcodeException.class, () -> boleto().toSvg("1".repeat(41)));
+        assertThrows(BarcodeException.class, () -> boleto().toSvg(BANPARA_CODE.substring(0, 30)));
+        // Without a check digit the text itself must have the fixed length.
+        assertThrows(BarcodeException.class, () -> BarcodeGenerator.of("INTERLEAVED2OF5")
+                .withCheckDigit(false).withFixedLength(10).toSvg("1234"));
+        assertDoesNotThrow(() -> BarcodeGenerator.of("INTERLEAVED2OF5")
+                .withCheckDigit(false).withFixedLength(4).toSvg("1234"));
+        // The 43-digit payload and the 44-digit code keep working.
+        assertDoesNotThrow(() -> boleto().toSvg(BANPARA_CODE));
+        assertDoesNotThrow(() -> boleto().toSvg(BANPARA_CODE.substring(0, 4) + BANPARA_CODE.substring(5)));
+    }
+
+    @Test
+    void checkDigitSpecIsRejectedWhereItWouldBeIgnoredOrChangeTheData() {
+        // Mandatory check digits: a spec would silently rewrite the GTIN.
+        for (String id : new String[]{"EAN13", "EAN8", "UPCA", "UPCE", "ITF14"}) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> BarcodeGenerator.of(id).withCheckDigitSpec(CheckDigitSpec.positionalMod11(5)), id);
+        }
+        // No external check digit (or turned off): the spec would be silently ignored.
+        assertThrows(IllegalArgumentException.class,
+                () -> BarcodeGenerator.of("CODE39").withCheckDigitSpec(CheckDigitSpec.gs1Mod10()));
+        assertThrows(IllegalArgumentException.class, () -> BarcodeGenerator.of("INTERLEAVED2OF5")
+                .withCheckDigit(false).withCheckDigitSpec(CheckDigitSpec.gs1Mod10()));
+        // null (restore the encoder's strategy) stays allowed everywhere.
+        assertDoesNotThrow(() -> BarcodeGenerator.of("EAN13").withCheckDigitSpec(null));
+    }
+
+    @Test
+    void turningTheCheckDigitOffDropsTheSpec() throws Exception {
+        BarcodeGenerator off = boleto().withCheckDigit(false);
+        assertEquals(null, ((org.bars4j.format.LinearBarcodeFormat) formatOf(off)).checkDigitSpec());
+        // With the check digit off a 44-digit code is encoded verbatim, wrong DV included.
+        String wrongDv = BANPARA_CODE.substring(0, 4) + "9" + BANPARA_CODE.substring(5);
+        assertDoesNotThrow(() -> off.toSvg(wrongDv));
+    }
+
+    @Test
+    void checkDigitSpecRejectsNonNumericPayloads() {
+        assertThrows(BarcodeException.class,
+                () -> CheckDigitSpec.positionalMod11(5).compute("A" + "1".repeat(42)));
+        assertThrows(BarcodeException.class, () -> CheckDigitSpec.gs1Mod10().compute("12-34"));
+        assertThrows(BarcodeException.class, () -> boleto().checkSum("A" + "1".repeat(42)));
+        // A 44-digit input with a letter is reported as non-numeric, not as a wrong DV.
+        BarcodeException e = assertThrows(BarcodeException.class, () -> boleto().toSvg("A" + BANPARA_CODE.substring(1)));
+        assertTrue(e.getMessage().contains("numeric"), e.getMessage());
+    }
+
+    private static Object formatOf(BarcodeGenerator generator) throws Exception {
+        java.lang.reflect.Field f = BarcodeGenerator.class.getDeclaredField("format");
+        f.setAccessible(true);
+        return f.get(generator);
+    }
+
     private static void assertDoesNotThrow(ThrowingRunnable runnable) {
         try {
             runnable.run();

@@ -46,12 +46,13 @@ export class BarcodeGenerator {
    * reject {@code false} and formats without an external check digit reject the call.
    */
   withCheckDigit(checkDigit: boolean): BarcodeGenerator {
-    const linear = this.barcodeFormat as { withCheckDigit?: (c: boolean) => unknown };
+    const linear = this.barcodeFormat as unknown as { withCheckDigit?: (c: boolean) => BarcodeFormat };
     if (typeof linear.withCheckDigit !== "function") {
       throw new Error(`Format ${this.barcodeFormat.spec().id} has no external check digit to turn off`);
     }
-    linear.withCheckDigit(checkDigit);
-    return this;
+    // The format is immutable: use the returned copy (the result used to be discarded, so
+    // withCheckDigit(false) had no effect in the Node port).
+    return new BarcodeGenerator(linear.withCheckDigit(checkDigit), this.renderSpec);
   }
 
   /**

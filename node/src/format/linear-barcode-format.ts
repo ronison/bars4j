@@ -184,6 +184,12 @@ export class LinearBarcodeFormat implements BarcodeFormat {
    * {@code null} spec restores the encoder's own strategy.
    */
   withCheckDigitSpec(checkDigitSpec: CheckDigitSpec | null): LinearBarcodeFormat {
+    if (checkDigitSpec != null && completeLength(this.encoder) >= 0) {
+      throw new Error(`Format ${this.specValue.id} has a mandatory check digit: it cannot be replaced`);
+    }
+    if (checkDigitSpec != null && !this.checkDigitFlag) {
+      throw new Error(`Format ${this.specValue.id} has no external check digit turned on: a check-digit spec would be ignored`);
+    }
     return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
       this.module, this.barHeightMmValue, this.wideToNarrow, this.checkDigitFlag,
       this.showCheckDigitFlag, this.showTextFlag, this.textGap, checkDigitSpec, this.fixedLength);
@@ -252,7 +258,11 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     if (checkDigit === this.checkDigitFlag) {
       return this;
     }
-    return this.withOptions({ ...this.options(), checkDigit });
+    // Turning the check digit off also drops a format-level spec (it would be silently ignored).
+    return new LinearBarcodeFormat(this.encoder, this.renderer, this.textRenderer, this.specValue,
+      this.module, this.barHeightMmValue, this.wideToNarrow, checkDigit,
+      this.showCheckDigitFlag, this.showTextFlag, this.textGap,
+      checkDigit ? this.checkDigitSpec : null, this.fixedLength);
   }
 
   id(): string {
@@ -303,6 +313,15 @@ export class LinearBarcodeFormat implements BarcodeFormat {
       if (this.showCheckDigitFlag) {
         label = code;
       }
+    }
+    // The fixed length applies to the complete code: a payload that is more than one check value
+    // short (e.g. 41 digits for a 44-digit boleto) must not slip through.
+    if (this.fixedLength != null && code.length !== this.fixedLength) {
+      const hint = this.checkDigitFlag && (this.checkDigitSpec == null || this.checkDigitSpec.present())
+        ? ` (or ${this.fixedLength - 1} without the check digit)` : "";
+      throw new InvalidSymbolException(
+        `[${this.specValue.id}] Invalid text length (${text.length}): exactly ${this.fixedLength} characters are required${hint}.`,
+      );
     }
     return [code, label];
   }

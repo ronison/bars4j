@@ -112,6 +112,7 @@ export class CheckDigitSpec {
     if (this.kind === "NONE") {
       return "";
     }
+    requireDigits(payload);
     if (payload.length < this.minPayload) {
       throw new InvalidSymbolException(`Check-digit payload too short (${payload.length} digits, ${this.minPayload} required).`);
     }
@@ -147,6 +148,18 @@ export class CheckDigitSpec {
       return `MOD10(${this.anchorRight ? "right" : "left"})`;
     }
     return `MOD11@${this.position}(weights 2-9)`;
+  }
+}
+
+/** Rejects non-numeric payloads (Number() would otherwise yield NaN or a wrong digit). */
+function requireDigits(payload: string): void {
+  for (let i = 0; i < payload.length; i++) {
+    const c = payload.charCodeAt(i);
+    if (c < 48 || c > 57) {
+      throw new InvalidSymbolException(
+        `Check-digit payload must be numeric (found '${payload.charAt(i)}' at position ${i + 1}).`,
+      );
+    }
   }
 }
 

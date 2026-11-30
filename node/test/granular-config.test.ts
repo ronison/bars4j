@@ -89,3 +89,44 @@ test("granularConfigRegisteredFormatsHaveNoOverride", () => {
   const format = BarcodeRegistry.getInstance().get("INTERLEAVED2OF5") as LinearBarcodeFormat;
   assert.equal(format.checkDigitSpecOverride(), null);
 });
+
+// --- 2.0.1 fixes ---------------------------------------------------------------------------------
+
+test("fixedLengthRejectsAPayloadMoreThanOneDigitShort", () => {
+  // 41 digits + DV = 42: an even, encodable I2of5 that must not pass as a 44-digit boleto.
+  assert.throws(() => boleto().toSvg("1".repeat(41)), /exactly 44/);
+  assert.throws(() => BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigit(false).withFixedLength(10).toSvg("1234"));
+  BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigit(false).withFixedLength(4).toSvg("1234");
+  boleto().toSvg(BANPARA_CODE);
+  boleto().toSvg(BANPARA_CODE.substring(0, 4) + BANPARA_CODE.substring(5));
+});
+
+test("withCheckDigitFalseTakesEffectInTheGenerator", () => {
+  // The generator used to discard the format returned by withCheckDigit (no effect at all).
+  const off = BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigit(false);
+  assert.notEqual(off.toSvg("1234"), BarcodeGenerator.of("INTERLEAVED2OF5").toSvg("123"));
+  assert.throws(() => off.toSvg("123"), /even number/);
+});
+
+test("checkDigitSpecIsRejectedWhereItWouldBeIgnoredOrChangeTheData", () => {
+  for (const id of ["EAN13", "EAN8", "UPCA", "UPCE", "ITF14"]) {
+    assert.throws(() => BarcodeGenerator.of(id).withCheckDigitSpec(CheckDigitSpec.positionalMod11(5)), /mandatory/, id);
+  }
+  assert.throws(() => BarcodeGenerator.of("CODE39").withCheckDigitSpec(CheckDigitSpec.gs1Mod10()), /ignored/);
+  assert.throws(() => BarcodeGenerator.of("INTERLEAVED2OF5").withCheckDigit(false)
+    .withCheckDigitSpec(CheckDigitSpec.gs1Mod10()), /ignored/);
+  BarcodeGenerator.of("EAN13").withCheckDigitSpec(null);
+});
+
+test("turningTheCheckDigitOffDropsTheSpec", () => {
+  const off = boleto().withCheckDigit(false);
+  const wrongDv = BANPARA_CODE.substring(0, 4) + "9" + BANPARA_CODE.substring(5);
+  off.toSvg(wrongDv); // encoded verbatim, no stale spec validation
+});
+
+test("checkDigitSpecRejectsNonNumericPayloads", () => {
+  assert.throws(() => CheckDigitSpec.positionalMod11(5).compute("A" + "1".repeat(42)), /numeric/);
+  assert.throws(() => CheckDigitSpec.gs1Mod10().compute("12-34"), /numeric/);
+  assert.throws(() => boleto().checkSum("A" + "1".repeat(42)), /numeric/);
+  assert.throws(() => boleto().toSvg("A" + BANPARA_CODE.substring(1)), /numeric/);
+});
