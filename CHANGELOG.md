@@ -4,7 +4,7 @@ All notable changes to Bars4J are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/) (public API compatibility).
 
-## [Unreleased]
+## [2.0.2] — 2026-11-30
 
 ### Added
 
@@ -150,8 +150,9 @@ All notable changes to Bars4J are documented here. The format follows
   `RenderSpec` colours/quiet-zone/font-size honoured on every output path, DoS hardening
   (text-length cap and dimension bounds).
 
-[Unreleased]: https://github.com/ronison/bars4j/compare/2.0.1...HEAD
-[2.0.1]: https://github.com/ronison/bars4j/compare/2.0.0...2.0.1
+[Unreleased]: https://github.com/ronison/bars4j/compare/2.0.2...HEAD
+[2.0.2]: https://github.com/ronison/bars4j/compare/2.0.1...2.0.2
+[2.0.1]: https://github.com/ronison/bars4j/releases/tag/pr-2.0.1
 [2.0.0]: https://github.com/ronison/bars4j/releases/tag/pr-2.0.0
 [1.4.0]: https://github.com/ronison/bars4j/releases/tag/pr-1.4.0
 [1.3.1]: https://github.com/ronison/bars4j/compare/1.3.0...1.3.1

@@ -38,7 +38,7 @@ It is published to the **Maven Central repository**:
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>2.0.1</version> <!-- check the latest release -->
+  <version>2.0.2</version> <!-- check the latest release -->
 </dependency>
 ```
 
@@ -53,7 +53,7 @@ And also to GitHub Packages (`maven.pkg.github.com/ronison/bars4j`):
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>2.0.1</version>
+  <version>2.0.2</version>
 </dependency>
 ```
 
