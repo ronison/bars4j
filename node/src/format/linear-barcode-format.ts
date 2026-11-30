@@ -335,20 +335,13 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     if (this.checkDigitSpec == null || !this.checkDigitSpec.present()) {
       return text;
     }
-    if (this.checkDigitSpec.positional()) {
-      const pos = this.checkDigitSpec.position1();
-      const without = text.substring(0, pos - 1) + text.substring(pos);
-      const expected = this.checkDigitSpec.compute(without);
-      if (text.substring(pos - 1, pos) !== expected) {
-        throw new InvalidSymbolException(`[${this.specValue.id}] Invalid check digit at position ${pos}: expected ${expected} but was ${text.charAt(pos - 1)}.`);
+    try {
+      this.checkDigitSpec.verify(text);
+    } catch (e) {
+      if (e instanceof InvalidSymbolException) {
+        throw new InvalidSymbolException(`[${this.specValue.id}] ${e.message}`);
       }
-      return text;
-    }
-    // Appended digit: the last character must match the computed value.
-    const payload = text.substring(0, text.length - 1);
-    const expected = this.checkDigitSpec.compute(payload);
-    if (text.substring(text.length - 1) !== expected) {
-      throw new InvalidSymbolException(`[${this.specValue.id}] Invalid check digit: expected ${expected} but was ${text.charAt(text.length - 1)}.`);
+      throw e;
     }
     return text;
   }

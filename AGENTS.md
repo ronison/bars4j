@@ -115,6 +115,25 @@ exported from the package root (`checkDigitSpecOverride()`/`fixedLengthValue()` 
 there). `CheckDigitSpec` also offers `gs1Mod10()`/`mod10Right()`/`mod10Left()` (appended mod-10)
 and `NONE`.
 
+Other layouts are built with the generic modulo builder — `modulo(n)` plus `weights(...)`,
+`anchor(ANCHOR_RIGHT|ANCHOR_LEFT)`, `sumProductDigits(true)` (products reduced to their digit sum),
+`mapResult(raw, digit)` (raw = `n - sum % n`; by default 10 or more become 0) and `at(position)`
+(inside the code; appended by default) — and `byDigit(position).when(digits, spec)` to choose the
+rule from a digit of the code. The FEBRABAN arrecadação barcode (concessionárias e tributos,
+44 digits starting with 8, general DV at position 4, rule chosen by the value identifier at
+position 3):
+
+```java
+CheckDigitSpec arrecadacao = CheckDigitSpec.byDigit(3)
+        .when("67", CheckDigitSpec.modulo(10).weights(2, 1).sumProductDigits(true).at(4))
+        .when("89", CheckDigitSpec.modulo(11).weights(2, 3, 4, 5, 6, 7, 8, 9).at(4));
+BarcodeGenerator conta = BarcodeGenerator.of("INTERLEAVED2OF5")
+        .withCheckDigitSpec(arrecadacao).withFixedLength(44).withShowText(false);
+```
+
+`positionalMod11(p)` is the same builder with `mapResult(10, 1).mapResult(11, 1).at(p)` (the boleto
+rule); `CheckDigitSpec.verify(code)` validates a complete code on its own.
+
 UPC conversions: `UpcaEncoder.convertUPCAtoUPCE(...)` and `UpceEncoder.convertUPCEtoUPCA(...)`
 (obtain encoders via `LinearBarcodeFormat` or register-level access; they live in the exported
 `org.bars4j.encode.api`/`org.bars4j.encode.linear` packages — the latter only on the classpath,

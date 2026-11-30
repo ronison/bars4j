@@ -4,6 +4,26 @@ All notable changes to Bars4J are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/) (public API compatibility).
 
+## [Unreleased]
+
+### Added
+
+- **Configurable modulo check digits on `CheckDigitSpec`** (Java and Node): `modulo(n)` with
+  `weights(...)`, `anchor(...)`, `sumProductDigits(...)`, `mapResult(raw, digit)` and `at(position)`
+  / `appended()`, plus `byDigit(position).when(digits, spec)` to pick the rule from a digit of the
+  code, and `verify(code)`. This covers the FEBRABAN arrecadação barcode (concessionárias e
+  tributos, codes starting with 8), whose general DV at position 4 is mod 10 or mod 11 depending
+  on the value identifier at position 3:
+
+  ```java
+  CheckDigitSpec arrecadacao = CheckDigitSpec.byDigit(3)
+          .when("67", CheckDigitSpec.modulo(10).weights(2, 1).sumProductDigits(true).at(4))
+          .when("89", CheckDigitSpec.modulo(11).weights(2, 3, 4, 5, 6, 7, 8, 9).at(4));
+  ```
+
+  `gs1Mod10()`, `mod10Left()`, `mod10(anchor)` and `positionalMod11(p)` are now presets of the
+  generic builder; their results, equality and the rendered output are unchanged.
+
 ## [2.0.1] — 2026-11-30
 
 ### Fixed

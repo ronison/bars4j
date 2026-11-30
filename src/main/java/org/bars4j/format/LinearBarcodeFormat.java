@@ -322,22 +322,10 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         if (checkDigitSpec == null || !checkDigitSpec.present()) {
             return text;
         }
-        if (checkDigitSpec.positional()) {
-            int pos = checkDigitSpec.position();
-            String without = text.substring(0, pos - 1) + text.substring(pos);
-            String expected = checkDigitSpec.compute(without);
-            if (!text.substring(pos - 1, pos).equals(expected)) {
-                throw new InvalidSymbolException("[" + spec.id() + "] Invalid check digit at position "
-                        + pos + ": expected " + expected + " but was " + text.charAt(pos - 1) + ".");
-            }
-            return text;
-        }
-        // Appended digit: the last character must match the computed value.
-        String payload = text.substring(0, text.length() - 1);
-        String expected = checkDigitSpec.compute(payload);
-        if (!text.substring(text.length() - 1).equals(expected)) {
-            throw new InvalidSymbolException("[" + spec.id() + "] Invalid check digit: expected "
-                    + expected + " but was " + text.charAt(text.length() - 1) + ".");
+        try {
+            checkDigitSpec.verify(text);
+        } catch (InvalidSymbolException e) {
+            throw new InvalidSymbolException("[" + spec.id() + "] " + e.getMessage());
         }
         return text;
     }
