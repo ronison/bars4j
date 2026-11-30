@@ -99,4 +99,4 @@ with `npm pack --dry-run` in CI.
 
 ## License
 
-LGPL-2.1-or-later, inherited from the Java project. See the repository root `LICENSE`.
+Apache-2.0, inherited from the Java project. See the repository root `LICENSE`.

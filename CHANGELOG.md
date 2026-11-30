@@ -4,6 +4,16 @@ All notable changes to Bars4J are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/) (public API compatibility).
 
+## [Unreleased]
+
+### Changed
+
+- **License changed from LGPL-2.1-or-later to Apache License 2.0** (Java and Node): the repository
+  `LICENSE`, the Maven POM license block, the npm package and the badges now reference Apache 2.0.
+  The legacy headers of the demo/utility classes inherited from the 2005 project now carry the
+  Apache boilerplate with the original copyright preserved. Released versions up to 2.0.2 remain
+  LGPL (published artifacts are immutable).
+
 ## [2.0.2] — 2026-11-30
 
 ### Added

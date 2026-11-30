@@ -3,7 +3,7 @@
   "version": "2.0.2",
   "description": "Node.js/TypeScript port of the Bars4J barcode library (1D + 2D, SVG and raster).",
   "type": "module",
-  "license": "LGPL-2.1-or-later",
+  "license": "Apache-2.0",
   "engines": {
     "node": ">=22.18"
   },

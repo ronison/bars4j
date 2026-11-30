@@ -1,6 +1,6 @@
 # Bars4J - A simple, fast and effective way to include barcodes in java applications.
 
-[![License: LGPL-2.1-or-later](https://img.shields.io/badge/license-LGPL--2.1--or--later-blue.svg)](LICENSE)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.ronison/bars4j.svg)](https://central.sonatype.com/artifact/io.github.ronison/bars4j)
 [![npm version](https://img.shields.io/npm/v/@bars4j/core.svg)](https://www.npmjs.com/package/@bars4j/core)
 [![npm downloads](https://img.shields.io/npm/dm/@bars4j/core.svg)](https://www.npmjs.com/package/@bars4j/core)
