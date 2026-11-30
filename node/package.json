@@ -1,6 +1,6 @@
 {
   "name": "@bars4j/core",
-  "version": "2.0.2",
+  "version": "2.1.0",
   "description": "Node.js/TypeScript port of the Bars4J barcode library (1D + 2D, SVG and raster).",
   "type": "module",
   "license": "Apache-2.0",

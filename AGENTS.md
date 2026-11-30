@@ -17,7 +17,7 @@ Java systems. Treat it as the fast path; the javadoc and the tests are the sourc
 <dependency>
   <groupId>io.github.ronison</groupId>
   <artifactId>bars4j</artifactId>
-  <version>2.0.2</version> <!-- check the latest release -->
+  <version>2.1.0</version> <!-- check the latest release -->
 </dependency>
 ```
 
