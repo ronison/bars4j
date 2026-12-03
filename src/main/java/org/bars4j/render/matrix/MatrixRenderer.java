@@ -16,6 +16,10 @@ import org.bars4j.symbol.MatrixSymbol;
  */
 public final class MatrixRenderer implements BarcodeRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public MatrixRenderer() {
+    }
+
     @Override
     public BufferedImage toImage(BarcodeSymbol symbol, RenderSpec spec) {
         MatrixSymbol matrix = (MatrixSymbol) symbol;

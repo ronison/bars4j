@@ -14,6 +14,10 @@ import org.bars4j.util.Escapes;
  */
 public final class BaseLineTextRenderer implements LinearTextRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public BaseLineTextRenderer() {
+    }
+
     private static final int FONT_SIZE = 14;
 
     @Override

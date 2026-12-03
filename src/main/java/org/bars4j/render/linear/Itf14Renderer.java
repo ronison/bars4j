@@ -16,6 +16,10 @@ import org.bars4j.symbol.LinearSymbol;
  */
 public final class Itf14Renderer extends WideRatioCodedRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public Itf14Renderer() {
+    }
+
     /** Bearer-bar thickness as a fraction of the bar height. */
     private static final double BEARER_RATIO = 0.1;
 

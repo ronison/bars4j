@@ -18,6 +18,10 @@ import org.bars4j.symbol.LinearSymbol;
  */
 public final class WidthCodedRenderer implements LinearRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public WidthCodedRenderer() {
+    }
+
     /** Extra canvas height below the bars (the historical 4px text gap). */
     static final int BACKGROUND_OVERHANG = 4;
 

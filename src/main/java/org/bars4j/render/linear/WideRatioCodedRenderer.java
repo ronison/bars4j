@@ -19,6 +19,10 @@ import org.bars4j.symbol.LinearSymbol;
  */
 public class WideRatioCodedRenderer implements LinearRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public WideRatioCodedRenderer() {
+    }
+
     @Override
     public BufferedImage toImage(BarcodeSymbol symbol, RenderSpec spec) {
         LinearSymbol linear = (LinearSymbol) symbol;

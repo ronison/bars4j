@@ -11,6 +11,10 @@ import java.awt.image.BufferedImage;
  */
 public final class Itf14TextRenderer implements LinearTextRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public Itf14TextRenderer() {
+    }
+
     private static final int[] GROUP_SIZES = {1, 2, 5, 5, 1};
 
     private final BaseLineTextRenderer delegate = new BaseLineTextRenderer();

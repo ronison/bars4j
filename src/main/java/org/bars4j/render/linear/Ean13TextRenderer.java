@@ -13,6 +13,10 @@ import org.bars4j.util.Escapes;
  */
 public final class Ean13TextRenderer implements LinearTextRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public Ean13TextRenderer() {
+    }
+
     @Override
     public void paintText(BufferedImage barcode, String text, int nWidth) {
         paintText(barcode, text, (double) nWidth, null);

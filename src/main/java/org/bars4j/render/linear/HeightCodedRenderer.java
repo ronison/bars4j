@@ -18,6 +18,10 @@ import org.bars4j.symbol.LinearSymbol;
  */
 public final class HeightCodedRenderer implements LinearRenderer {
 
+    /** Explicit public constructor: the registry and custom formats instantiate this class. */
+    public HeightCodedRenderer() {
+    }
+
     @Override
     public BufferedImage toImage(BarcodeSymbol symbol, RenderSpec spec) {
         LinearSymbol linear = (LinearSymbol) symbol;
