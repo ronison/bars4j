@@ -24,7 +24,8 @@
     "src",
     "bin",
     "examples",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "keywords": [
     "barcode",
@@ -57,6 +58,7 @@
     "access": "public"
   },
   "scripts": {
+    "prepack": "node -e \"require('node:fs').copyFileSync('../LICENSE', 'LICENSE')\"",
     "test": "node --test",
     "test:golden": "node --test test/",
     "typecheck": "tsc --noEmit",

@@ -3,3 +3,5 @@ dist/
 images/
 .tmp-demo/
 *.log
+# Copied from the repository root by the prepack script (shipped in the npm tarball).
+LICENSE

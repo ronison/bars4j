@@ -40,7 +40,10 @@ jobs:
         run: npm run check
 
       - name: Smoke-test the package contents
-        run: npm pack --dry-run
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e "const f = require('./pack.json')[0].files.map((x) => x.path); if (!f.includes('LICENSE')) { console.error('LICENSE missing from the npm tarball'); process.exit(1); }"
+          rm pack.json
 
       - name: Smoke-test the demos
         run: npm run demo -- .tmp-demo

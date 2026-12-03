@@ -4,6 +4,15 @@ All notable changes to Bars4J are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [SemVer](https://semver.org/) (public API compatibility).
 
+## [Unreleased]
+
+### Fixed
+
+- **The license text now ships with the packages** (Apache-2.0 section 4a): the jar carries
+  `META-INF/LICENSE` and the npm tarball carries `LICENSE` (copied from the repository root by a
+  `prepack` script; the Node CI fails if it is missing from `npm pack`). Up to 2.1.0 the
+  published artifacts referenced the license only in their metadata.
+
 ## [2.1.0] — 2026-11-30
 
 ### Changed
