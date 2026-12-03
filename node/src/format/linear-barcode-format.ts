@@ -407,52 +407,20 @@ export class LinearBarcodeFormat implements BarcodeFormat {
     return image;
   }
 
-  toSvg(text: string, userSpec?: RenderSpec): string {
-    const [code, label] = this.resolve(text);
-    const symbol: LinearSymbol = this.encoder.encode(code);
-
-    // The SVG paths are drawn in barWidth=1 units; compute the canvas width with the same
-    // unit so the document is not over-sized for x-dimensions above the minimum.
-    const totalWidth = this.renderer.calcTotalWidth(symbol, 1, this.barHeightValue, this.wideToNarrow);
-    let totalHeight = this.barHeightValue + 4;
-
-    let pcode = this.renderer.toSvg(symbol, this.internalSpec(userSpec));
-    if (this.showTextFlag) {
-      const textTop = this.barHeightValue + this.textGap;
-      // Prefer the colour-aware variant when the renderer provides it.
-      const colourAware = this.textRenderer as LinearTextRenderer & {
-        paintTextSvgWithSpec?: (t: string, h: number, w: number, s: RenderSpec) => string;
-      };
-      if (typeof colourAware.paintTextSvgWithSpec === "function") {
-        pcode += colourAware.paintTextSvgWithSpec(label, textTop, totalWidth, this.internalSpec(userSpec));
-      } else {
-        pcode += this.textRenderer.paintTextSvg(label, textTop, totalWidth);
-      }
-      totalHeight = this.textRenderer.calcTotalHeight(textTop, FONT_SIZE);
-    }
-
-    let res = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n"
-      + "<!-- Created with Bars4J -->\n"
-      + "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" width=\"";
-    res += String(totalWidth);
-    res += "\" height=\"";
-    res += String(totalHeight);
-    // A previous version emitted the canvas size as the preserveAspectRatio alignment
-    // ("x226Y78 meet"), which is not a valid SVG value; xMidYMid is the spec-correct
-    // centred alignment.
-    res += "\" preserveAspectRatio=\"xMidYMid meet\"><style>text{font-family: 'Courier New', monospace;font-size: 14px;}</style>";
-    res += pcode;
-    res += "Sorry, your browser does not support inline SVG.</svg>";
-    return res;
-  }
-
-  toHtml(text: string, userSpec?: RenderSpec, displayWidth = -1, displayHeight = -1): string {
+  /** Vector geometry shared by toSvg and toHtml: canvas size, SVG paths and the label. */
+  private buildVector(text: string, userSpec?: RenderSpec): {
+    internal: RenderSpec;
+    width: number;
+    height: number;
+    paths: string;
+    label: string;
+  } {
     const [code, label] = this.resolve(text);
     const symbol: LinearSymbol = this.encoder.encode(code);
     const internal = this.internalSpec(userSpec);
 
-    // Same geometry as toSvg: the paths are drawn in barWidth=1 units and the human-readable
-    // text sits below the bars.
+    // The SVG paths are drawn in barWidth=1 units; compute the canvas width with the same
+    // unit so the document is not over-sized for x-dimensions above the minimum.
     const totalWidth = this.renderer.calcTotalWidth(symbol, 1, this.barHeightValue, this.wideToNarrow);
     let totalHeight = this.barHeightValue + 4;
 
@@ -470,9 +438,30 @@ export class LinearBarcodeFormat implements BarcodeFormat {
       }
       totalHeight = this.textRenderer.calcTotalHeight(textTop, FONT_SIZE);
     }
+    return { internal, width: totalWidth, height: totalHeight, paths: pcode, label };
+  }
 
-    return htmlSnippet(totalWidth, totalHeight, displayWidth, displayHeight,
-      this.specValue.displayName + " " + label, pcode);
+  toSvg(text: string, userSpec?: RenderSpec): string {
+    const vector = this.buildVector(text, userSpec);
+    let res = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\" ?>\n"
+      + "<!-- Created with Bars4J -->\n"
+      + "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.2\" width=\"";
+    res += String(vector.width);
+    res += "\" height=\"";
+    res += String(vector.height);
+    // A previous version emitted the canvas size as the preserveAspectRatio alignment
+    // ("x226Y78 meet"), which is not a valid SVG value; xMidYMid is the spec-correct
+    // centred alignment.
+    res += "\" preserveAspectRatio=\"xMidYMid meet\"><style>text{font-family: 'Courier New', monospace;font-size: 14px;}</style>";
+    res += vector.paths;
+    res += "Sorry, your browser does not support inline SVG.</svg>";
+    return res;
+  }
+
+  toHtml(text: string, userSpec?: RenderSpec, displayWidth = -1, displayHeight = -1): string {
+    const vector = this.buildVector(text, userSpec);
+    return htmlSnippet(vector.width, vector.height, displayWidth, displayHeight,
+      this.specValue.displayName + " " + vector.label, vector.paths);
   }
 
   checkSum(text: string): string {

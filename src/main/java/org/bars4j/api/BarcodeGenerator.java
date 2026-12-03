@@ -42,6 +42,24 @@ public final class BarcodeGenerator {
         return new BarcodeGenerator(format, renderSpec);
     }
 
+    /** The linear format of this generator, or the {@code what} call's runtime error. */
+    private LinearBarcodeFormat requireLinear(String what) {
+        if (format instanceof LinearBarcodeFormat linear) {
+            return linear;
+        }
+        throw new IllegalArgumentException(
+                "Format " + format.spec().id() + " does not support " + what);
+    }
+
+    /** The matrix format of this generator, or the {@code what} call's unsupported error. */
+    private MatrixBarcodeFormat requireMatrix(String what) {
+        if (format instanceof MatrixBarcodeFormat matrix) {
+            return matrix;
+        }
+        throw new UnsupportedOperationException(
+                "Format " + format.spec().id() + " does not support " + what);
+    }
+
     /**
      * Returns a generator with the external check-digit appending turned on or off. Only applies to
      * linear formats with an <em>optional</em> check digit (Interleaved 2 of 5, Standard/IATA/Matrix/
@@ -52,11 +70,7 @@ public final class BarcodeGenerator {
      *                                  check digit is mandatory and {@code checkDigit} is false
      */
     public BarcodeGenerator withCheckDigit(boolean checkDigit) {
-        if (format instanceof LinearBarcodeFormat linear) {
-            return new BarcodeGenerator(linear.withCheckDigit(checkDigit), renderSpec);
-        }
-        throw new IllegalArgumentException(
-                "Format " + format.spec().id() + " has no external check digit");
+        return new BarcodeGenerator(requireLinear("withCheckDigit").withCheckDigit(checkDigit), renderSpec);
     }
 
     /**
@@ -71,11 +85,7 @@ public final class BarcodeGenerator {
      * @throws IllegalArgumentException when the format is not linear
      */
     public BarcodeGenerator withCheckDigitSpec(CheckDigitSpec checkDigitSpec) {
-        if (format instanceof LinearBarcodeFormat linear) {
-            return new BarcodeGenerator(linear.withCheckDigitSpec(checkDigitSpec), renderSpec);
-        }
-        throw new IllegalArgumentException(
-                "Format " + format.spec().id() + " does not support a check-digit spec");
+        return new BarcodeGenerator(requireLinear("withCheckDigitSpec").withCheckDigitSpec(checkDigitSpec), renderSpec);
     }
 
     /**
@@ -88,11 +98,7 @@ public final class BarcodeGenerator {
      * @throws IllegalArgumentException when the format is not linear or the length is below 1
      */
     public BarcodeGenerator withFixedLength(Integer fixedLength) {
-        if (format instanceof LinearBarcodeFormat linear) {
-            return new BarcodeGenerator(linear.withFixedLength(fixedLength), renderSpec);
-        }
-        throw new IllegalArgumentException(
-                "Format " + format.spec().id() + " does not support a fixed length");
+        return new BarcodeGenerator(requireLinear("withFixedLength").withFixedLength(fixedLength), renderSpec);
     }
 
     /**
@@ -104,11 +110,7 @@ public final class BarcodeGenerator {
      * @throws IllegalArgumentException when the format is not linear
      */
     public BarcodeGenerator withShowText(boolean showText) {
-        if (format instanceof LinearBarcodeFormat linear) {
-            return new BarcodeGenerator(linear.withShowText(showText), renderSpec);
-        }
-        throw new IllegalArgumentException(
-                "Format " + format.spec().id() + " does not support a human-readable label");
+        return new BarcodeGenerator(requireLinear("withShowText").withShowText(showText), renderSpec);
     }
 
     /**
@@ -119,11 +121,7 @@ public final class BarcodeGenerator {
      * @throws IllegalArgumentException when the format is not linear
      */
     public BarcodeGenerator withShowCheckDigit(boolean showCheckDigit) {
-        if (format instanceof LinearBarcodeFormat linear) {
-            return new BarcodeGenerator(linear.withShowCheckDigit(showCheckDigit), renderSpec);
-        }
-        throw new IllegalArgumentException(
-                "Format " + format.spec().id() + " does not support a human-readable label");
+        return new BarcodeGenerator(requireLinear("withShowCheckDigit").withShowCheckDigit(showCheckDigit), renderSpec);
     }
 
     /**
@@ -135,11 +133,7 @@ public final class BarcodeGenerator {
      * @throws UnsupportedOperationException when the format does not support a charset choice
      */
     public BarcodeGenerator withCharset(java.nio.charset.Charset charset) {
-        if (format instanceof MatrixBarcodeFormat matrix) {
-            return new BarcodeGenerator(matrix.withCharset(charset), renderSpec);
-        }
-        throw new UnsupportedOperationException(
-                "Format " + format.spec().id() + " does not support a charset choice");
+        return new BarcodeGenerator(requireMatrix("withCharset").withCharset(charset), renderSpec);
     }
 
     /**
@@ -149,11 +143,7 @@ public final class BarcodeGenerator {
      * @throws UnsupportedOperationException when the format is not QRCode
      */
     public BarcodeGenerator withEcc(QrEccLevel ecc) {
-        if (format instanceof MatrixBarcodeFormat matrix) {
-            return new BarcodeGenerator(matrix.withEcc(ecc), renderSpec);
-        }
-        throw new UnsupportedOperationException(
-                "Format " + format.spec().id() + " does not support an ECC level choice");
+        return new BarcodeGenerator(requireMatrix("withEcc").withEcc(ecc), renderSpec);
     }
 
     /**

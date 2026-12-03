@@ -402,8 +402,16 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
         return result;
     }
 
-    @Override
-    public String toSvg(String text, RenderSpec renderSpec) throws BarcodeException {
+    /** Vector geometry of a linear symbol: internal spec, canvas size, SVG paths and the label. */
+    private record Vector(RenderSpec internal, int width, int height, String paths, String label) {
+    }
+
+    /**
+     * Builds the vector geometry shared by {@link #toSvg} and {@link #toHtml}: resolves the text,
+     * encodes it and computes the canvas size and the SVG paths (drawn in barWidth=1 units) with
+     * the optional human-readable label below the bars.
+     */
+    private Vector buildVector(String text, RenderSpec renderSpec) throws BarcodeException {
         String[] resolved = resolve(text);
         LinearSymbol symbol = encoder.encode(resolved[0]);
         RenderSpec internal = internalSpec(renderSpec);
@@ -420,10 +428,15 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
             pcode.append(textRenderer.paintTextSvg(resolved[1], textTop, totalWidth, internal));
             totalHeight = textRenderer.calcTotalHeight(textTop, internal.fontSize());
         }
+        return new Vector(internal, totalWidth, totalHeight, pcode.toString(), resolved[1]);
+    }
 
+    @Override
+    public String toSvg(String text, RenderSpec renderSpec) throws BarcodeException {
+        Vector vector = buildVector(text, renderSpec);
         String style = "<style>text{font-family: 'Courier New', monospace;font-size: "
-                + internal.fontSize() + "px;}</style>";
-        return SvgDocument.assemble(totalWidth, totalHeight, style, pcode.toString());
+                + vector.internal().fontSize() + "px;}</style>";
+        return SvgDocument.assemble(vector.width(), vector.height(), style, vector.paths());
     }
 
     @Override
@@ -437,25 +450,9 @@ public final class LinearBarcodeFormat implements BarcodeFormat {
      */
     public String toHtml(String text, RenderSpec renderSpec, int displayWidth, int displayHeight)
             throws BarcodeException {
-        String[] resolved = resolve(text);
-        LinearSymbol symbol = encoder.encode(resolved[0]);
-        RenderSpec internal = internalSpec(renderSpec);
-
-        // Same geometry as toSvg: the paths are drawn in barWidth=1 units and the human-readable
-        // text sits below the bars.
-        int totalWidth = renderer.calcTotalWidth(symbol, 1, internal.barHeight(), internal.wideRatio(),
-                internal.quietZone());
-        int totalHeight = internal.barHeight() + 4;
-
-        StringBuilder pcode = new StringBuilder(renderer.toSvg(symbol, internal));
-        if (showText) {
-            int textTop = internal.barHeight() + textGap;
-            pcode.append(textRenderer.paintTextSvg(resolved[1], textTop, totalWidth, internal));
-            totalHeight = textRenderer.calcTotalHeight(textTop, internal.fontSize());
-        }
-
-        return HtmlSnippet.assemble(totalWidth, totalHeight, displayWidth, displayHeight,
-                internal, spec.displayName() + " " + resolved[1], pcode.toString());
+        Vector vector = buildVector(text, renderSpec);
+        return HtmlSnippet.assemble(vector.width(), vector.height(), displayWidth, displayHeight,
+                vector.internal(), spec.displayName() + " " + vector.label(), vector.paths());
     }
 
     @Override
