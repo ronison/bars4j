@@ -6,6 +6,17 @@ All notable changes to Bars4J are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **`org.bars4j.symbol` is now public API** (Java): the package is exported in `module-info.java`
+  and is covered by the compatibility guarantees — `BarcodeSymbol`, `LinearSymbol` and
+  `MatrixSymbol` appear in the signatures of exported types (`LinearEncoder`, `MatrixEncoder`,
+  `FormatSpec.kind()`), so modular applications can now write their own encoders and use
+  `FormatSpec.kind()`. It moves out of the internal-packages list in `AGENTS.md` §9.
+- **`java.desktop` is now a `requires transitive` dependency** of the `org.bars4j` module:
+  `BufferedImage`/`Color` appear in the exported API signatures, so modules that read the API no
+  longer have to name `java.desktop` themselves.
+
 ### Fixed
 
 - **The license text now ships with the packages** (Apache-2.0 section 4a): the jar carries

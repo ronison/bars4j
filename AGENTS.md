@@ -260,21 +260,22 @@ BarcodeRegistry.getInstance().register(new MatrixBarcodeFormat(
 ```
 
 SPI packages (exported): `org.bars4j.encode.api` (`BarcodeEncoder`, `LinearEncoder`,
-`MatrixEncoder`), `org.bars4j.render.linear`, `org.bars4j.render.matrix`, and
+`MatrixEncoder`), `org.bars4j.render.linear`, `org.bars4j.render.matrix`,
+`org.bars4j.symbol` (`BarcodeSymbol`, `LinearSymbol`, `MatrixSymbol`, `SymbolKind`), and
 `org.bars4j.format` (`BarcodeFormat`, `FormatSpec`, `LinearBarcodeFormat`, `MatrixBarcodeFormat`).
 
 ## 9. JPMS / module-system notes
 
-Module name: **`org.bars4j`** (`requires java.desktop` — add `requires org.bars4j;` in your
-`module-info.java`).
+Module name: **`org.bars4j`** (`requires transitive java.desktop` — add `requires org.bars4j;` in your
+`module-info.java`; `java.desktop` comes transitively, no need to name it).
 
 - **Exported:** `org.bars4j.api`, `org.bars4j.demo`, `org.bars4j.encode.api`, `org.bars4j.format`,
-  `org.bars4j.render`, `org.bars4j.render.linear`, `org.bars4j.render.matrix`.
+  `org.bars4j.render`, `org.bars4j.render.linear`, `org.bars4j.render.matrix`, `org.bars4j.symbol`.
 - **Internal — do not import** (not exported; reflection into them is not part of the contract):
-  `org.bars4j.encode.linear`, `org.bars4j.encode.matrix.*`, `org.bars4j.symbol`, `org.bars4j.util`.
-- In modular applications, `FormatSpec.kind()` returns a type from an internal package — prefer
-  `id()`, `displayName()` and the boolean capability flags (`supportsCheckDigit`, `allowsText`,
-  `allowsWideRatio`).
+  `org.bars4j.encode.linear`, `org.bars4j.encode.matrix.*`, `org.bars4j.util`.
+- `FormatSpec.kind()` is usable from modular applications (it returns `org.bars4j.symbol.SymbolKind`,
+  exported since 2.2.0); the boolean capability flags (`supportsCheckDigit`, `allowsText`,
+  `allowsWideRatio`) remain the stable summary for capability checks.
 
 ## 10. Thread safety
 
