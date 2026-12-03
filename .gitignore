@@ -19,5 +19,7 @@ images/EAN13-from-new-api.svg
 # SonarQube local state
 .sonarqube/
 
-# Local patch files (applied; kept only for reference)
-docs/*.patch
+# Local planning/spec docs are not tracked: only docs/performance.md ships with the repository.
+docs/*
+!docs/performance.md
+docs/superpowers/
