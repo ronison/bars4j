@@ -1,0 +1,28 @@
+# Dependency updates. Weekly, grouped so one PR covers a whole set of dev-dependency bumps
+# instead of one PR per package.
+version: 2
+updates:
+  - package-ecosystem: "maven"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      dev-and-test:
+        dependency-type: "development"
+
+  - package-ecosystem: "npm"
+    directory: "/node"
+    schedule:
+      interval: "weekly"
+    groups:
+      dev-and-test:
+        dependency-type: "development"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    groups:
+      actions:
+        patterns:
+          - "*"

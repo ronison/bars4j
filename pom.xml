@@ -93,6 +93,33 @@
         <artifactId>maven-surefire-plugin</artifactId>
         <version>3.2.5</version>
       </plugin>
+      <!-- Coverage report on verify (report only: no check goal, so the build never fails on a
+           threshold). The demo package is excluded from the report. -->
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.12</version>
+        <executions>
+          <execution>
+            <id>prepare-agent</id>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <excludes>
+            <exclude>org/bars4j/demo/**</exclude>
+          </excludes>
+        </configuration>
+      </plugin>
       <!-- Attach a -sources jar to the build so it can be published as a release asset. -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

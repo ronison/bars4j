@@ -323,6 +323,9 @@ budget. The measured numbers are printed to the build log. The gate is intention
 catches large regressions (e.g. losing the bulk-raster path in `MatrixRenderer`) without being flaky
 on slower CI machines; see `src/test/java/org/bars4j/PerformanceIT.java` to tune the thresholds.
 
+`mvn verify` also generates the JaCoCo coverage report (report only, no build-failing threshold)
+at `target/site/jacoco/index.html`.
+
 Run the demos (output is written to `./images`). `mvn exec:java` runs `QRCodeDemo` by default;
 pass `-Dexec.mainClass=...` to run another one:
 
