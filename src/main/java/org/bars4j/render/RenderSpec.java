@@ -11,8 +11,10 @@ import java.awt.Color;
  * @param moduleSize   size of one module for matrix symbols, in pixels
  * @param foreground   bar/module colour
  * @param background   background colour
- * @param quietZone    quiet zone width around the symbol: pixels for linear symbols, modules for
- *                     matrix symbols (0 draws no quiet zone)
+ * @param quietZone    quiet zone width around the symbol, in modules per side for both linear
+ *                     and matrix symbols (linear renderers scale it by the narrow-module
+ *                     {@code barWidth}, matrix renderers by {@code moduleSize}; 0 draws no
+ *                     quiet zone)
  * @param fontSize     font size of the human-readable label for linear symbols, in pixels
  */
 public record RenderSpec(int barWidth, int barHeight, double wideRatio, int moduleSize,
@@ -89,5 +91,96 @@ public record RenderSpec(int barWidth, int barHeight, double wideRatio, int modu
         // Geometry 0: use the format's registered module size (the 1.3.0 behaviour).
         return new RenderSpec(0, 0, 0.0, 0, Color.BLACK, Color.WHITE,
                 DEFAULT_QUIET_ZONE, DEFAULT_FONT_SIZE);
+    }
+
+    /** A stepwise builder for {@link RenderSpec}. Unset fields keep the builder defaults:
+     *  geometry 0 ("use the format's registered geometry"), black on white, quiet zone 10 and
+     *  a 14px label. {@link #build} calls the canonical constructor, so every bound validation
+     *  applies. */
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    /** A builder pre-filled with this spec's values. */
+    public Builder toBuilder() {
+        Builder builder = new Builder();
+        builder.barWidth = barWidth;
+        builder.barHeight = barHeight;
+        builder.wideRatio = wideRatio;
+        builder.moduleSize = moduleSize;
+        builder.foreground = foreground;
+        builder.background = background;
+        builder.quietZone = quietZone;
+        builder.fontSize = fontSize;
+        return builder;
+    }
+
+    public static final class Builder {
+
+        private int barWidth = 0;
+        private int barHeight = 0;
+        private double wideRatio = 0.0;
+        private int moduleSize = 0;
+        private Color foreground = Color.BLACK;
+        private Color background = Color.WHITE;
+        private int quietZone = DEFAULT_QUIET_ZONE;
+        private int fontSize = DEFAULT_FONT_SIZE;
+
+        private Builder() {
+        }
+
+        /** Width of one narrow module for linear symbols, in pixels (0 = format default). */
+        public Builder barWidth(int barWidth) {
+            this.barWidth = barWidth;
+            return this;
+        }
+
+        /** Bar height for linear symbols, in pixels (0 = format default). */
+        public Builder barHeight(int barHeight) {
+            this.barHeight = barHeight;
+            return this;
+        }
+
+        /** Wide-to-narrow ratio for wide-ratio coded linear symbols (0 = format default). */
+        public Builder wideRatio(double wideRatio) {
+            this.wideRatio = wideRatio;
+            return this;
+        }
+
+        /** Size of one module for matrix symbols, in pixels (0 = format default). */
+        public Builder moduleSize(int moduleSize) {
+            this.moduleSize = moduleSize;
+            return this;
+        }
+
+        /** Bar/module colour ({@code null} falls back to black). */
+        public Builder foreground(Color foreground) {
+            this.foreground = foreground;
+            return this;
+        }
+
+        /** Background colour ({@code null} falls back to white). */
+        public Builder background(Color background) {
+            this.background = background;
+            return this;
+        }
+
+        /** Quiet zone width around the symbol, in modules per side. */
+        public Builder quietZone(int quietZone) {
+            this.quietZone = quietZone;
+            return this;
+        }
+
+        /** Font size of the human-readable label for linear symbols, in pixels. */
+        public Builder fontSize(int fontSize) {
+            this.fontSize = fontSize;
+            return this;
+        }
+
+        /** Builds the spec through the canonical constructor (all bound validations apply). */
+        public RenderSpec build() {
+            return new RenderSpec(barWidth, barHeight, wideRatio, moduleSize,
+                    foreground, background, quietZone, fontSize);
+        }
     }
 }

@@ -168,7 +168,21 @@ mandatory or absent; the granular linear parameters (`withCheckDigitSpec`, `with
 
 ## 5. RenderSpec (rendering options)
 
-`org.bars4j.render.RenderSpec` is an immutable record:
+**Recommended:** the stepwise builder (unset fields keep the defaults — geometry 0 "use the
+format's registered geometry", black on white, quiet zone 10, 14px label; `build()` calls the
+canonical constructor, so every bound validation applies):
+
+```java
+RenderSpec spec = RenderSpec.builder()
+        .barWidth(2).barHeight(80).wideRatio(3.0)   // LINEAR symbols
+        .moduleSize(6)                              // MATRIX symbols
+        .foreground(Color.BLACK).background(Color.WHITE)
+        .quietZone(10).fontSize(14)
+        .build();
+```
+
+Derive from an existing spec with `spec.toBuilder().barWidth(4).build()`. The 8-argument
+canonical constructor remains the complete form:
 
 ```java
 RenderSpec spec = new RenderSpec(

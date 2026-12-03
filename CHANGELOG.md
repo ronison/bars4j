@@ -13,6 +13,10 @@ All notable changes to Bars4J are documented here. The format follows
   version, so mixed-text symbols can be smaller than before (same content, still ISO 18004; pure
   inputs — only digits, only alphanumeric, only Kanji — keep producing exactly the single-segment
   symbol).
+- **`RenderSpec` gains `builder()`/`toBuilder()`** (Java and Node): a stepwise builder with the
+  same defaults (geometry 0 "use the format's registered geometry", black on white, quiet zone
+  10, 14px label) that goes through the validating canonical constructor; `toBuilder()` derives
+  from an existing spec. The canonical constructor and the convenience presets are unchanged.
 - **`org.bars4j.symbol` is now public API** (Java): the package is exported in `module-info.java`
   and is covered by the compatibility guarantees — `BarcodeSymbol`, `LinearSymbol` and
   `MatrixSymbol` appear in the signatures of exported types (`LinearEncoder`, `MatrixEncoder`,

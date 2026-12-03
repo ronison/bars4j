@@ -168,9 +168,7 @@ public final class BarcodeGenerator {
             throw new IllegalArgumentException("The resulting module size (" + barWidth + "px) is "
                     + "outside the supported range 1-" + RenderSpec.MAX_BAR_WIDTH);
         }
-        return new BarcodeGenerator(format, new RenderSpec(barWidth, renderSpec.barHeight(),
-                renderSpec.wideRatio(), renderSpec.moduleSize(), renderSpec.foreground(),
-                renderSpec.background(), renderSpec.quietZone(), renderSpec.fontSize()));
+        return new BarcodeGenerator(format, renderSpec.toBuilder().barWidth(barWidth).build());
     }
 
     /**

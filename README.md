@@ -293,7 +293,7 @@ RenderSpec spec = new RenderSpec(
         2.0,                        // wide-to-narrow ratio
         4,                          // module size for matrix symbols (px)
         Color.BLACK, Color.WHITE,   // foreground / background
-        10,                         // quiet zone (modules per side for linear symbols)
+        10,                         // quiet zone (modules per side for linear and matrix symbols)
         14);                        // human-readable label font size (px)
 
 BufferedImage img = BarcodeGenerator.of("EAN13").with(spec).toImage("789100031550");
