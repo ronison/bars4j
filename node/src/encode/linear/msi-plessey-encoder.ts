@@ -20,16 +20,19 @@ export class MsiPlesseyEncoder implements LinearEncoder {
     if (text.length < 1) {
       throw new InvalidSymbolException(`[MSIPlessey] Invalid text length (${text.length}).`);
     }
-    let bits = "";
-    try {
-      bits += START_CHAR;
-      for (let i = 0; i < text.length; i++) {
-        bits += CODES_WIDTH[charToInt(text.charAt(i))];
+    // Explicit ASCII '0'..'9' check before the loop: relying on charToInt's thrown error and
+    // the codes-array access to fail incidentally (via the former catch-all) is not validation.
+    for (let i = 0; i < text.length; i++) {
+      if (!isDigit(text.charAt(i))) {
+        throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
       }
-      bits += STOP_CHAR;
-    } catch {
-      throw new InvalidSymbolException("[MSIPlessey] Only numbers suported.");
     }
+    let bits = "";
+    bits += START_CHAR;
+    for (let i = 0; i < text.length; i++) {
+      bits += CODES_WIDTH[charToInt(text.charAt(i))];
+    }
+    bits += STOP_CHAR;
     return symbol(bits, BitSemantics.MODULE_DARK);
   }
 
@@ -39,7 +42,7 @@ export class MsiPlesseyEncoder implements LinearEncoder {
     }
     for (let i = 0; i < text.length; i++) {
       if (!isDigit(text.charAt(i))) {
-        throw new InvalidSymbolException("[MSIPlessey] Only numbers suported.");
+        throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
       }
     }
     let newNumber = "";

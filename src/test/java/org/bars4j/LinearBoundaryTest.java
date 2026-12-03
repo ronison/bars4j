@@ -316,7 +316,10 @@ class LinearBoundaryTest {
         assertThrows(InvalidSymbolException.class, () -> encoder.encode(""));
         assertThrows(InvalidSymbolException.class, () -> encoder.computeCheckSum(""));
         assertThrows(InvalidSymbolException.class, () -> encoder.computeCheckSum("12A"));
-        encoder.encode("123456");
+        assertThrows(InvalidSymbolException.class, () -> encoder.encode("12a4"));
+        // Wide Unicode digits are not ASCII '0'..'9': `Character.isDigit` alone would accept them.
+        assertThrows(InvalidSymbolException.class, () -> encoder.encode("１２３"));
+        assertNotNull(encoder.encode("1234"));
     }
 
     // -------------------------------------------------------------------------------------------

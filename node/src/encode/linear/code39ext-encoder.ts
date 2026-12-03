@@ -40,7 +40,7 @@ function convertText(str: string): string {
     const c = str.charAt(i);
     const code = c.charCodeAt(0);
     if (code >= CODES_TABLE.length) {
-      throw new InvalidSymbolException("[Code39] The text contains unsuported chars.");
+      throw new InvalidSymbolException("[Code39] The text contains unsupported chars.");
     }
     tmp += CODES_TABLE[code];
   }

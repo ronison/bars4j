@@ -24,7 +24,7 @@ export class Interleaved2of5Encoder implements LinearEncoder {
     }
     for (let i = 0; i < text.length; i++) {
       if (!isDigit(text.charAt(i))) {
-        throw new InvalidSymbolException("[Interleaved2of5] Only numbers suported.");
+        throw new InvalidSymbolException("[Interleaved2of5] Only numbers supported.");
       }
     }
     let bits = "";
@@ -40,7 +40,7 @@ export class Interleaved2of5Encoder implements LinearEncoder {
       }
       bits += STOP_CHAR;
     } catch (e) {
-      numericOrInvalid(e, "[Interleaved2of5] Only numbers suported.");
+      numericOrInvalid(e, "[Interleaved2of5] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.WIDE_NARROW_ALTERNATING);
   }
@@ -49,7 +49,7 @@ export class Interleaved2of5Encoder implements LinearEncoder {
     try {
       return checkSum(text);
     } catch (e) {
-      numericOrInvalid(e, "[Interleaved2of5] Only numbers suported.");
+      numericOrInvalid(e, "[Interleaved2of5] Only numbers supported.");
     }
   }
 }

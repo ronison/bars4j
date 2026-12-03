@@ -41,7 +41,7 @@ export class Itf14Encoder implements LinearEncoder {
       }
       bits += STOP_CHAR;
     } catch (e) {
-      numericOrInvalid(e, "[ITF14] Only numbers suported.");
+      numericOrInvalid(e, "[ITF14] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.WIDE_NARROW_ALTERNATING);
   }
@@ -53,7 +53,7 @@ export class Itf14Encoder implements LinearEncoder {
     }
     for (let i = 0; i < text.length; i++) {
       if (!isDigit(text.charAt(i))) {
-        throw new InvalidSymbolException("[ITF14] Only numbers suported.");
+        throw new InvalidSymbolException("[ITF14] Only numbers supported.");
       }
     }
     const payload = text.substring(0, ITF14_CODE_LENGTH - 1);
@@ -72,7 +72,7 @@ function complete(text: string): string {
   }
   for (let i = 0; i < text.length; i++) {
     if (!isDigit(text.charAt(i))) {
-      throw new InvalidSymbolException("[ITF14] Only numbers suported.");
+      throw new InvalidSymbolException("[ITF14] Only numbers supported.");
     }
   }
   if (text.length === ITF14_CODE_LENGTH) {

@@ -38,7 +38,7 @@ export class Ean5Encoder implements LinearEncoder {
         }
       }
     } catch (e) {
-      numericOrInvalid(e, "[EAN5] Only numbers suported.");
+      numericOrInvalid(e, "[EAN5] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.MODULE_DARK);
   }
@@ -56,7 +56,7 @@ export class Ean5Encoder implements LinearEncoder {
         odd = !odd;
       }
     } catch (e) {
-      numericOrInvalid(e, "[EAN5] Only numbers suported.");
+      numericOrInvalid(e, "[EAN5] Only numbers supported.");
     }
     return String(sum % 10);
   }

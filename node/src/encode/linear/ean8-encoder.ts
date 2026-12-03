@@ -31,7 +31,7 @@ export class Ean8Encoder implements LinearEncoder {
       }
       bits += RIGHT_GUARD;
     } catch (e) {
-      numericOrInvalid(e, "[EAN8] Only numbers suported.");
+      numericOrInvalid(e, "[EAN8] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.MODULE_DARK);
   }
@@ -40,7 +40,7 @@ export class Ean8Encoder implements LinearEncoder {
     try {
       return checkSum(text);
     } catch (e) {
-      numericOrInvalid(e, "[EAN8] Only numbers suported.");
+      numericOrInvalid(e, "[EAN8] Only numbers supported.");
     }
   }
 }

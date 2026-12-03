@@ -88,7 +88,7 @@ export class Code93Encoder implements LinearEncoder {
     } else if (c === "\u00A3") { // special char (+)
       return 46;
     }
-    throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+    throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
   }
 
   protected getChar(c: number): number {
@@ -119,6 +119,6 @@ export class Code93Encoder implements LinearEncoder {
     } else if (c === 46) {
       return 0x00a3;
     }
-    throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+    throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
   }
 }

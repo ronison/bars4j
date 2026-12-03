@@ -23,16 +23,21 @@ public final class MsiPlesseyEncoder implements LinearEncoder {
         if (text == null || text.length() < 1) {
             throw new InvalidSymbolException("[MSIPlessey] Invalid text length (" + (text == null ? "null" : text.length()) + ").");
         }
-        StringBuilder bits = new StringBuilder();
-        try {
-            bits.append(START_CHAR);
-            for (int i = 0; i < text.length(); i++) {
-                bits.append(CODES_WIDTH[charToInt(text.charAt(i))]);
+        // Explicit ASCII '0'..'9' check before the loop: Character.isDigit would also accept
+        // wide Unicode digits, and relying on charToInt's negative lookup + the codes-array
+        // access to fail incidentally (via the former catch-all) is not a validation.
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
             }
-            bits.append(STOP_CHAR);
-        } catch (Exception e) {
-            throw new InvalidSymbolException("[MSIPlessey] Only numbers supported.");
         }
+        StringBuilder bits = new StringBuilder();
+        bits.append(START_CHAR);
+        for (int i = 0; i < text.length(); i++) {
+            bits.append(CODES_WIDTH[charToInt(text.charAt(i))]);
+        }
+        bits.append(STOP_CHAR);
         return LinearBits.symbol(bits.toString(), BitSemantics.MODULE_DARK);
     }
 

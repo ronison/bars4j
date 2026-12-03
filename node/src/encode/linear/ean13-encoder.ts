@@ -34,7 +34,7 @@ export class Ean13Encoder implements LinearEncoder {
         digits = text + this.computeCheckSum(text);
       }
     } catch (e) {
-      numericOrInvalid(e, "[EAN13] Only numbers suported.");
+      numericOrInvalid(e, "[EAN13] Only numbers supported.");
     }
     let bits = "";
     try {
@@ -54,7 +54,7 @@ export class Ean13Encoder implements LinearEncoder {
       }
       bits += RIGHT_GUARD;
     } catch (e) {
-      numericOrInvalid(e, "[EAN13] Only numbers suported.");
+      numericOrInvalid(e, "[EAN13] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.MODULE_DARK);
   }
@@ -63,7 +63,7 @@ export class Ean13Encoder implements LinearEncoder {
     try {
       return checkSum(text);
     } catch (e) {
-      numericOrInvalid(e, "[EAN13] Only numbers suported.");
+      numericOrInvalid(e, "[EAN13] Only numbers supported.");
     }
   }
 }

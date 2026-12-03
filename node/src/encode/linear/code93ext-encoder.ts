@@ -44,7 +44,7 @@ function convertText(str: string): string {
     } else if (c === "\u00B9" || c === "\u00B2" || c === "\u00B3" || c === "\u00A3") {
       tmp += c;
     } else {
-      throw new InvalidSymbolException("[Code93] The text contains unsuported chars.");
+      throw new InvalidSymbolException("[Code93] The text contains unsupported chars.");
     }
   }
   return tmp;

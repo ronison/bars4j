@@ -26,7 +26,7 @@ export class Standard2of5Encoder implements LinearEncoder {
       }
       bits += this.stopChar;
     } catch (e) {
-      numericOrInvalid(e, "[Standard2of5] Only numbers suported.");
+      numericOrInvalid(e, "[Standard2of5] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.WIDE_NARROW_ALTERNATING);
   }
@@ -35,7 +35,7 @@ export class Standard2of5Encoder implements LinearEncoder {
     try {
       return checkSum(text);
     } catch (e) {
-      numericOrInvalid(e, "[Standard2of5] Only numbers suported.");
+      numericOrInvalid(e, "[Standard2of5] Only numbers supported.");
     }
   }
 }

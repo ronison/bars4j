@@ -25,14 +25,14 @@ export class UpcaEncoder implements LinearEncoder {
         // UPC-A shares the EAN-13 arithmetic with a leading zero.
         validateCheckDigit("UPCA", text.charAt(11), checkSum("0" + text.substring(0, 11)));
       } catch (e) {
-        numericOrInvalid(e, "[UPCA] Only numbers suported.");
+        numericOrInvalid(e, "[UPCA] Only numbers supported.");
       }
     }
     try {
       return this.ean13.encode("0" + text);
     } catch (e) {
       if (e instanceof InvalidSymbolException) {
-        throw new InvalidSymbolException("[UPCA] Only numbers suported.", { cause: e });
+        throw new InvalidSymbolException("[UPCA] Only numbers supported.", { cause: e });
       }
       throw e;
     }
@@ -42,7 +42,7 @@ export class UpcaEncoder implements LinearEncoder {
     try {
       return checkSum("0" + text);
     } catch (e) {
-      numericOrInvalid(e, "[UPCA] Only numbers suported.");
+      numericOrInvalid(e, "[UPCA] Only numbers supported.");
     }
   }
 }

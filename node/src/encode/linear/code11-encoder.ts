@@ -63,5 +63,5 @@ function getCharIndex(val: string): number {
   } else if (val === "-") {
     return 10;
   }
-  throw new InvalidSymbolException("[Code11] The text contains unsuported chars.");
+  throw new InvalidSymbolException("[Code11] The text contains unsupported chars.");
 }

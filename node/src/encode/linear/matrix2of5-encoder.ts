@@ -30,7 +30,7 @@ export class Matrix2of5Encoder extends Standard2of5Encoder {
       }
       bits += this.stopChar;
     } catch (e) {
-      numericOrInvalid(e, "[Matrix2of5] Only numbers suported.");
+      numericOrInvalid(e, "[Matrix2of5] Only numbers supported.");
     }
     return symbol(bits, BitSemantics.WIDE_NARROW_ALTERNATING);
   }

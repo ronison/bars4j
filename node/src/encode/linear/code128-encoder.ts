@@ -110,7 +110,7 @@ function isDigit(b: number): boolean {
 
 function getCode(s: number): number {
   if (s < 32 || s > 126) {
-    throw new InvalidSymbolException("[Code128] The text contains unsuported chars.");
+    throw new InvalidSymbolException("[Code128] The text contains unsupported chars.");
   }
   return s - 32;
 }
