@@ -1,6 +1,6 @@
 import { qrSegment } from "./qr-segment.ts";
 import type { QrSegment } from "./qr-segment.ts";
-import { QrMode } from "./qr-mode.ts";
+import { QrMode, charCountBitsForVersion } from "./qr-mode.ts";
 
 /**
  * Turns input text into a {@link QrSegment}, choosing the densest single data mode able to
@@ -121,7 +121,179 @@ export class QrSegmentEncoder {
     }
     return byteSegment(text, charset);
   }
+
+  /**
+   * Splits the text into segments of different modes with minimal total bit cost, computed per
+   * version (the segment headers depend on the version group). Pure inputs (only digits, only
+   * alphanumeric, only Kanji) naturally come out as the same single segment the densest-mode
+   * selection produces. Kanji never mixes: if the whole text is Kanji the single Kanji segment
+   * is returned, otherwise the DP only considers NUMERIC, ALPHANUMERIC and BYTE.
+   *
+   * Port of {@code org.bars4j.encode.matrix.qr.QrSegmentEncoder.encodeOptimal}.
+   *
+   * @param version the QR symbol version (1-40) whose header widths apply
+   */
+  static encodeOptimal(text: string, charset: QrCharset, version: number): QrSegment[] {
+    if (isAllKanji(text)) {
+      // Kanji never mixes: keep the historical single-segment path bit for bit.
+      return [kanjiSegment(text)];
+    }
+    const n = text.length;
+    // DP state per mode: minimal bit cost (in sixths of a bit) and, on equal cost, the
+    // smallest segment count — compared lexicographically. The secondary criterion keeps an
+    // equal-cost all-byte encoding ahead of a split, so tie cases like "Bars4J-128" keep
+    // producing exactly the single-segment symbol (and match the ZXing reference).
+    const cost = new Array<number>(3);
+    const count = new Array<number>(3);
+    const nextCost = new Array<number>(3);
+    const nextCount = new Array<number>(3);
+    // back pointers: for each position and mode, the mode of the previous segment start
+    const from = Array.from({ length: 3 }, () => new Array<number>(n + 1).fill(0));
+    // Every segment, including the first, pays its header (4 mode bits + character count)
+    // when it opens: the states start at position 0 with a freshly opened (still empty)
+    // segment of each mode. A "switch" out of an empty segment costs two headers and can
+    // never win, so no empty segment materializes.
+    for (let m = 0; m < 3; m++) {
+      cost[m] = (4 + charCountBitsForVersion(modeAt(m), version)) * SIX;
+      count[m] = 1;
+    }
+
+    // Pre-compute the byte lengths (a character may encode to 1-4 bytes; unpaired surrogates to
+    // one '?' byte like byteSegment does). A surrogate pair is ONE character — 4 bytes in UTF-8,
+    // two '?' bytes elsewhere — and never splits: the switch transition below is disabled
+    // between its halves so the cost model stays exact.
+    const byteLen = new Array<number>(n);
+    for (let i = 0; i < n; i++) {
+      const c = text.charCodeAt(i);
+      const isHigh = c >= 0xd800 && c <= 0xdbff;
+      const isLowNext = i + 1 < n && text.charCodeAt(i + 1) >= 0xdc00 && text.charCodeAt(i + 1) <= 0xdfff;
+      if (isHigh && isLowNext) {
+        if (charset === "UTF-8") {
+          byteLen[i] = 4; // the pair encodes as one 4-byte character
+          byteLen[i + 1] = 0; // ...counted with the high half
+          i++;
+        } else {
+          byteLen[i] = encodeText(String.fromCharCode(c), charset).length; // one '?' byte
+        }
+      } else {
+        byteLen[i] = encodeText(String.fromCharCode(c), charset).length;
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      nextCost[0] = nextCost[1] = nextCost[2] = Number.MAX_SAFE_INTEGER;
+      nextCount[0] = nextCount[1] = nextCount[2] = Number.MAX_SAFE_INTEGER;
+      const c = text.charCodeAt(i);
+      const isDigit = c >= 0x30 && c <= 0x39;
+      const isAlnum = alphanumericCode(c) >= 0;
+
+      // extend a segment ending at i in mode m by character i, or start a new segment
+      for (let m = 0; m < 3; m++) {
+        if (cost[m] >= Number.MAX_SAFE_INTEGER) {
+          continue;
+        }
+        // a surrogate pair never splits: only the high half continues/switches
+        if (byteLen[i] === 0 && m !== 2) {
+          continue;
+        }
+        // continuing mode m with character i
+        if ((m === 0 && isDigit) || (m === 1 && isAlnum) || m === 2) {
+          const step = m === 0 ? NUMERIC_COST : m === 1 ? ALPHANUMERIC_COST : BYTE_COST * byteLen[i];
+          if (better(cost[m] + step, count[m], nextCost[m], nextCount[m])) {
+            nextCost[m] = cost[m] + step;
+            nextCount[m] = count[m];
+            from[m][i + 1] = m; // same segment continues
+          }
+        }
+        // switching modes: close the segment at i and open mode m2 at i+1
+        for (let m2 = 0; m2 < 3; m2++) {
+          if (m2 === m) {
+            continue;
+          }
+          const ok2 = m2 === 0 ? isDigit : m2 === 1 ? isAlnum : true;
+          if (!ok2) {
+            continue;
+          }
+          const header = (4 + charCountBitsForVersion(modeAt(m2), version)) * SIX;
+          const step = m2 === 0 ? NUMERIC_COST : m2 === 1 ? ALPHANUMERIC_COST : BYTE_COST * byteLen[i];
+          if (better(cost[m] + header + step, count[m] + 1, nextCost[m2], nextCount[m2])) {
+            nextCost[m2] = cost[m] + header + step;
+            nextCount[m2] = count[m] + 1;
+            from[m2][i + 1] = m;
+          }
+        }
+      }
+      // swap (cost, count) with (nextCost, nextCount)
+      let swap = cost;
+      cost.length = 0;
+      cost.push(...nextCost);
+      nextCost.length = 0;
+      nextCost.push(...swap);
+      swap = count;
+      count.length = 0;
+      count.push(...nextCount);
+      nextCount.length = 0;
+      nextCount.push(...swap);
+    }
+
+    // pick the lexicographically smallest final state: cheapest cost first, then fewest
+    // segments (which keeps equal-cost pure inputs as the single segment)
+    let best = 0;
+    for (let m = 1; m < 3; m++) {
+      if (better(cost[m], count[m], cost[best], count[best])) {
+        best = m;
+      }
+    }
+
+    // backtrack: walk positions backwards, collecting the mode of each position
+    const modeRun = new Array<number>(n);
+    let m = best;
+    for (let i = n; i > 0; i--) {
+      modeRun[i - 1] = m;
+      m = from[m][i];
+    }
+
+    // build the segments from consecutive equal-mode runs
+    const segments: QrSegment[] = [];
+    let start = 0;
+    for (let i = 1; i <= n; i++) {
+      if (i === n || modeRun[i] !== modeRun[start]) {
+        const piece = text.slice(start, i);
+        segments.push(
+          modeRun[start] === 0
+            ? numericSegment(piece)
+            : modeRun[start] === 1
+              ? alphanumericSegment(piece)
+              : byteSegment(piece, charset),
+        );
+        start = i;
+      }
+    }
+    return segments;
+  }
 }
+
+/**
+ * Lexicographic comparison of DP states: first the bit cost (in sixths of a bit), then the
+ * segment count — the secondary criterion keeps an equal-cost all-byte encoding ahead of a
+ * split (the plan's "prefer fewer segments" tie-break).
+ */
+function better(costA: number, countA: number, costB: number, countB: number): boolean {
+  if (costA !== costB) {
+    return costA < costB;
+  }
+  return countA < countB;
+}
+
+function modeAt(index: number): QrMode {
+  return index === 0 ? QrMode.NUMERIC : index === 1 ? QrMode.ALPHANUMERIC : QrMode.BYTE;
+}
+
+/** Cost unit: sixths of a bit, so all per-character costs stay integral. */
+const SIX = 6;
+const NUMERIC_COST = 20; // 10/3 bits per digit
+const ALPHANUMERIC_COST = 33; // 5.5 bits per character
+const BYTE_COST = 48; // 8 bits per byte
 
 function isAllDigits(text: string): boolean {
   if (text.length === 0) {

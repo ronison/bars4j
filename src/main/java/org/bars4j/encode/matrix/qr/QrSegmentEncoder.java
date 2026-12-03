@@ -2,6 +2,7 @@ package org.bars4j.encode.matrix.qr;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -222,5 +223,184 @@ public final class QrSegmentEncoder {
             widths[i] = 8;
         }
         return new QrSegment(QrMode.BYTE, values, widths, encoded.length);
+    }
+
+    // -------------------------------------------------------------------------------------------
+    // mixed-mode segmentation (2.2.0): dynamic programming over the characters
+    // -------------------------------------------------------------------------------------------
+
+    /** Cost unit: sixths of a bit, so all per-character costs stay integral. */
+    private static final int SIX = 6;
+    private static final int NUMERIC_COST = 20;  // 10/3 bits per digit
+    private static final int ALPHANUMERIC_COST = 33; // 5.5 bits per character
+    private static final int BYTE_COST = 48;     // 8 bits per byte
+
+    /**
+     * Splits the text into segments of different modes with minimal total bit cost, computed per
+     * version (the segment headers depend on the version group). Pure inputs (only digits, only
+     * alphanumeric, only Kanji) naturally come out as the same single segment the densest-mode
+     * selection produces. Kanji never mixes: if the whole text is Kanji the single Kanji segment
+     * is returned, otherwise the DP only considers NUMERIC, ALPHANUMERIC and BYTE.
+     *
+     * @param version the QR symbol version (1-40) whose header widths apply
+     */
+    public static List<QrSegment> encodeOptimal(String text, Charset charset, int version) {
+        if (isAllKanji(text)) {
+            // Kanji never mixes: keep the historical single-segment path bit for bit.
+            return List.of(kanjiSegment(text));
+        }
+        int n = text.length();
+        // DP state per mode: minimal bit cost (in sixths of a bit) and, on equal cost, the
+        // smallest segment count — compared lexicographically. The secondary criterion keeps an
+        // equal-cost all-byte encoding ahead of a split, so tie cases like "Bars4J-128" keep
+        // producing exactly the single-segment symbol (and match the ZXing reference).
+        long[] cost = new long[3];
+        long[] count = new long[3];
+        long[] nextCost = new long[3];
+        long[] nextCount = new long[3];
+        // back pointers: for each position and mode, the mode of the previous segment start
+        int[][] from = new int[3][n + 1];
+        // Every segment, including the first, pays its header (4 mode bits + character count)
+        // when it opens: the states start at position 0 with a freshly opened (still empty)
+        // segment of each mode. A "switch" out of an empty segment costs two headers and can
+        // never win, so no empty segment materializes.
+        for (int m = 0; m < 3; m++) {
+            cost[m] = (4 + modeAt(m).charCountBitsForVersion(version)) * (long) SIX;
+            count[m] = 1;
+        }
+
+        // Pre-compute the byte lengths (a character may encode to 1-4 bytes; unpaired surrogates
+        // to one '?' byte like byteSegment does). A surrogate pair is ONE character — 4 bytes in
+        // UTF-8, two '?' bytes elsewhere — and never splits: the switch transition below is
+        // disabled between its halves so the cost model stays exact.
+        int[] byteLen = new int[n];
+        for (int i = 0; i < n; i++) {
+            char c = text.charAt(i);
+            if (Character.isHighSurrogate(c) && i + 1 < n && Character.isLowSurrogate(text.charAt(i + 1))) {
+                if (StandardCharsets.UTF_8.equals(charset)) {
+                    byteLen[i] = 4;      // the pair encodes as one 4-byte character
+                    byteLen[i + 1] = 0;  // ...counted with the high half
+                    i++;
+                } else {
+                    byteLen[i] = String.valueOf(c).getBytes(charset).length; // one '?' byte
+                }
+            } else {
+                byteLen[i] = String.valueOf(c).getBytes(charset).length;
+            }
+        }
+
+        for (int i = 0; i < n; i++) {
+            java.util.Arrays.fill(nextCost, Long.MAX_VALUE / 4);
+            java.util.Arrays.fill(nextCount, Long.MAX_VALUE / 4);
+            char c = text.charAt(i);
+            boolean isDigit = c >= '0' && c <= '9';
+            boolean isAlnum = alphanumericCode(c) >= 0;
+
+            // extend a segment ending at i in mode m by character i, or start a new segment
+            for (int m = 0; m < 3; m++) {
+                if (cost[m] >= Long.MAX_VALUE / 4) {
+                    continue;
+                }
+                QrMode mode = modeAt(m);
+                // a surrogate pair never splits: only the high half continues/switches
+                if (byteLen[i] == 0 && m != 2) {
+                    continue;
+                }
+                // continuing mode m with character i
+                if (m == 0 && isDigit || m == 1 && isAlnum || m == 2) {
+                    int step = m == 0 ? NUMERIC_COST : m == 1 ? ALPHANUMERIC_COST : BYTE_COST * byteLen[i];
+                    if (better(cost[m] + step, count[m], nextCost[m], nextCount[m])) {
+                        nextCost[m] = cost[m] + step;
+                        nextCount[m] = count[m];
+                        from[m][i + 1] = m; // same segment continues
+                    }
+                }
+                // switching modes: close the segment at i and open mode m2 at i+1
+                for (int m2 = 0; m2 < 3; m2++) {
+                    if (m2 == m) {
+                        continue;
+                    }
+                    boolean ok2 = m2 == 0 ? isDigit : m2 == 1 ? isAlnum : true;
+                    if (!ok2) {
+                        continue;
+                    }
+                    // the closing segment must have consumed at least one character
+                    long header = (4 + modeAt(m2).charCountBitsForVersion(version)) * SIX;
+                    int step = m2 == 0 ? NUMERIC_COST : m2 == 1 ? ALPHANUMERIC_COST : BYTE_COST * byteLen[i];
+                    if (better(cost[m] + header + step, count[m] + 1, nextCost[m2], nextCount[m2])) {                        nextCost[m2] = cost[m] + header + step;
+                        nextCount[m2] = count[m] + 1;
+                        from[m2][i + 1] = m;
+                    }
+                }
+            }
+            long[] swap = cost;
+            cost = nextCost;
+            nextCost = swap;
+            swap = count;
+            count = nextCount;
+            nextCount = swap;
+        }
+
+        // pick the lexicographically smallest final state: cheapest cost first, then fewest
+        // segments (which keeps equal-cost pure inputs as the single segment)
+        int best = 0;
+        for (int m = 1; m < 3; m++) {
+            if (better(cost[m], count[m], cost[best], count[best])) {
+                best = m;
+            }
+        }
+
+        // backtrack: walk positions backwards, collecting (mode, from, to) runs
+        int[] modeRun = new int[n];
+        int m = best;
+        for (int i = n; i > 0; i--) {
+            modeRun[i - 1] = m;
+            m = from[m][i];
+        }
+
+        // build the segments from consecutive equal-mode runs
+        List<QrSegment> segments = new java.util.ArrayList<>();
+        int start = 0;
+        for (int i = 1; i <= n; i++) {
+            if (i == n || modeRun[i] != modeRun[start]) {
+                String piece = text.substring(start, i);
+                QrSegment segment = switch (modeRun[start]) {
+                    case 0 -> numericSegment(piece);
+                    case 1 -> alphanumericSegment(piece);
+                    default -> byteSegment(piece, charset);
+                };
+                segments.add(segment);
+                start = i;
+            }
+        }
+        return segments;
+    }
+
+    private static int modeIndex(QrMode mode) {
+        return switch (mode) {
+            case NUMERIC -> 0;
+            case ALPHANUMERIC -> 1;
+            default -> 2;
+        };
+    }
+
+    /**
+     * Lexicographic comparison of DP states: first the bit cost (in sixths of a bit), then the
+     * segment count — the secondary criterion keeps an equal-cost all-byte encoding ahead of a
+     * split (the plan's "prefer fewer segments" tie-break).
+     */
+    private static boolean better(long costA, long countA, long costB, long countB) {
+        if (costA != costB) {
+            return costA < costB;
+        }
+        return countA < countB;
+    }
+
+    private static QrMode modeAt(int index) {
+        return switch (index) {
+            case 0 -> QrMode.NUMERIC;
+            case 1 -> QrMode.ALPHANUMERIC;
+            default -> QrMode.BYTE;
+        };
     }
 }

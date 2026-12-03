@@ -5,6 +5,7 @@ import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CharsetEncoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import org.bars4j.encode.api.MatrixEncoder;
 import org.bars4j.encode.api.QrEccLevel;
@@ -91,12 +92,20 @@ public final class QRCodeEncoder implements MatrixEncoder {
             throw new UnsupportedTextException("Text must not be empty");
         }
         Charset effective = effectiveCharset(text);
-        QrSegment segment = QrSegmentEncoder.encode(text, effective);
+        // Mixed-mode segmentation (2.2.0): the optimal split depends on the version group
+        // (the character-count headers), so each candidate version gets its own segmentation.
         // An ECI only qualifies byte-mode data: numeric, alphanumeric and Kanji segments have a
         // fixed interpretation, and announcing e.g. UTF-8 before a Kanji segment makes decoders
         // that honour the ECI (zxing-cpp, many phone scanners) misread the Shift-JIS values.
-        Integer eci = segment.mode() == QrMode.BYTE ? eciDesignator(effective) : null;
-        QrVersion version = chooseVersion(segment, eci);
+        // With mixed segments the ECI decision is "some segment is BYTE", announced once,
+        // before the first segment.
+        QrVersion version = chooseVersion(text, effective);
+        List<QrSegment> segments = QrSegmentEncoder.encodeOptimal(text, effective, version.versionNumber());
+        boolean hasByte = false;
+        for (QrSegment segment : segments) {
+            hasByte |= segment.mode() == QrMode.BYTE;
+        }
+        Integer eci = hasByte ? eciDesignator(effective) : null;
         QrVersion.EcBlocks ecBlocks = version.ecBlocks(eccLevel);
 
         QrBitStream stream = new QrBitStream();
@@ -105,7 +114,9 @@ public final class QRCodeEncoder implements MatrixEncoder {
             stream.append(0b0111, 4);
             stream.append(eci, 8);
         }
-        segment.appendTo(stream, version.versionNumber());
+        for (QrSegment segment : segments) {
+            segment.appendTo(stream, version.versionNumber());
+        }
         stream.padToCapacity(ecBlocks.totalDataCodewords());
 
         int[] dataCodewords = stream.toCodewords();
@@ -152,11 +163,11 @@ public final class QRCodeEncoder implements MatrixEncoder {
         return "";
     }
 
-    private QrVersion chooseVersion(QrSegment segment, Integer eciDesignator) throws UnsupportedTextException {
-        int eciBits = eciDesignator != null ? 12 : 0;
+    private QrVersion chooseVersion(String text, Charset effective) throws UnsupportedTextException {
         if (forcedVersion != null) {
             QrVersion version = QrVersion.getVersionForNumber(forcedVersion);
-            if (requiredBits(segment, version.versionNumber()) + eciBits
+            List<QrSegment> segments = QrSegmentEncoder.encodeOptimal(text, effective, forcedVersion);
+            if (requiredBits(segments, forcedVersion) + eciBits(segments, effective)
                     > version.ecBlocks(eccLevel).totalDataCodewords() * 8) {
                 throw new UnsupportedTextException(
                         "Data does not fit in forced version " + forcedVersion + " at level " + eccLevel);
@@ -165,7 +176,8 @@ public final class QRCodeEncoder implements MatrixEncoder {
         }
         for (int number = 1; number <= QrVersion.maxVersion(); number++) {
             QrVersion version = QrVersion.getVersionForNumber(number);
-            if (requiredBits(segment, number) + eciBits
+            List<QrSegment> segments = QrSegmentEncoder.encodeOptimal(text, effective, number);
+            if (requiredBits(segments, number) + eciBits(segments, effective)
                     <= version.ecBlocks(eccLevel).totalDataCodewords() * 8) {
                 return version;
             }
@@ -173,7 +185,24 @@ public final class QRCodeEncoder implements MatrixEncoder {
         throw new UnsupportedTextException("Data too large for QRCode versions 1-" + QrVersion.maxVersion());
     }
 
-    private static int requiredBits(QrSegment segment, int version) {
-        return 4 + segment.mode().charCountBitsForVersion(version) + segment.dataBitLength();
+    /** The 12 ECI header bits when the charset needs an announcement and the split has BYTE data. */
+    private static int eciBits(List<QrSegment> segments, Charset effective) {
+        if (QrSegmentEncoder.eciDesignatorFor(effective) == null) {
+            return 0;
+        }
+        for (QrSegment segment : segments) {
+            if (segment.mode() == QrMode.BYTE) {
+                return 12;
+            }
+        }
+        return 0;
+    }
+
+    private static int requiredBits(List<QrSegment> segments, int version) {
+        int total = 0;
+        for (QrSegment segment : segments) {
+            total += 4 + segment.mode().charCountBitsForVersion(version) + segment.dataBitLength();
+        }
+        return total;
     }
 }

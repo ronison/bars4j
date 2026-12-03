@@ -28,7 +28,11 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Phase 4 acceptance test: the self-contained QRCode encoder must produce matrices identical to
- * the ZXing reference implementation (test-scope dependency only).
+ * the ZXing reference implementation (test-scope dependency only). Since 2.2.0 the optimal
+ * mixed-mode segmentation may legitimately differ from ZXing's on mixed inputs (both are valid
+ * ISO 18004 streams; ours can even be denser), so those inputs are validated by size equality
+ * plus a ZXing round-trip of our matrix instead of module-for-module identity. Pure inputs
+ * (single segment) must still match bit for bit.
  */
 class QRCodeCrossValidationTest {
 
@@ -66,6 +70,11 @@ class QRCodeCrossValidationTest {
         return String.valueOf(c).repeat(count);
     }
 
+    /** Mixed-alphabet inputs: valid streams may differ from ZXing's (see the class javadoc). */
+    private static boolean isMixed(String input) {
+        return input.equals("Bars4J-128");
+    }
+
     @Test
     void matricesMatchZxing() throws Exception {
         Set<Integer> versionsSeen = new HashSet<>();
@@ -77,6 +86,22 @@ class QRCodeCrossValidationTest {
                 int size = symbol.widthInModules();
                 versionsSeen.add((size - 17) / 4);
                 assertEquals(reference.getWidth(), size, "size for '" + input + "' level " + level);
+
+                if (isMixed(input)) {
+                    // Same version, different (valid) segmentation: decode our matrix with the
+                    // ZXing reader instead of demanding module-for-module identity.
+                    com.google.zxing.common.BitMatrix ours = new com.google.zxing.common.BitMatrix(size);
+                    for (int row = 0; row < size; row++) {
+                        for (int col = 0; col < size; col++) {
+                            if (symbol.module(row, col)) {
+                                ours.set(col, row);
+                            }
+                        }
+                    }
+                    assertEquals(input, new com.google.zxing.qrcode.decoder.Decoder().decode(ours, Map.of()).getText(),
+                            "round-trip for '" + input + "' level " + level);
+                    continue;
+                }
 
                 for (int row = 0; row < size; row++) {
                     for (int col = 0; col < size; col++) {

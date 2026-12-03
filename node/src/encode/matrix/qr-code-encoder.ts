@@ -64,20 +64,25 @@ export class QRCodeEncoder implements MatrixEncoder {
       throw new UnsupportedTextException("Text must not be empty");
     }
     const charset = this.effectiveCharset(text);
-    const segment = QrSegmentEncoder.encode(text, charset);
+    // Optimal mixed-mode segmentation, computed per candidate version (the segment headers
+    // depend on the version group).
+    const { segments, version: versionNumber } = this.segmentsFor(text, charset);
     // An ECI only qualifies byte-mode data (numeric/alphanumeric/Kanji have a fixed meaning);
     // announcing UTF-8 before a Kanji segment makes ECI-aware decoders misread it.
-    const eci = segment.mode === QrMode.BYTE ? this.eciDesignator(charset) : null;
-    const version = this.chooseVersion(segment, eci);
+    const eci = segments.some((s) => s.mode === QrMode.BYTE) ? this.eciDesignator(charset) : null;
+    const version = getVersionForNumber(versionNumber);
     const ecBlocks = version.ecBlocks(this.level);
 
     const stream = new QrBitStream();
     if (eci !== null) {
-      // ECI segment: mode 0111, 8-bit assignment number (ISO/IEC 18004 §7.4.2.2).
+      // ECI segment: mode 0111, 8-bit assignment number (ISO/IEC 18004 §7.4.2.2), announced
+      // once before the first data segment.
       stream.append(0b0111, 4);
       stream.append(eci, 8);
     }
-    appendTo(segment, stream, version.versionNumber());
+    for (const segment of segments) {
+      appendTo(segment, stream, version.versionNumber());
+    }
     stream.padToCapacity(totalDataCodewords(ecBlocks));
 
     const dataCodewords = stream.toCodewords();
@@ -116,27 +121,37 @@ export class QRCodeEncoder implements MatrixEncoder {
     return "";
   }
 
-  private chooseVersion(segment: QrSegment, eci: number | null): QrVersion {
-    const headerBits = eci !== null ? 12 : 0; // 4-bit mode indicator + 8-bit designation
+  /** The segments and version for the given text: the per-version DP result at the smallest fitting version. */
+  private segmentsFor(text: string, charset: QrCharset): { segments: QrSegment[]; version: number } {
     if (this.forcedVersion !== null) {
-      const version = getVersionForNumber(this.forcedVersion);
-      if (requiredBits(segment, version.versionNumber(), headerBits) > totalDataCodewords(version.ecBlocks(this.level)) * 8) {
+      const segments = QrSegmentEncoder.encodeOptimal(text, charset, this.forcedVersion);
+      if (this.requiredBits(segments, this.forcedVersion) > this.capacityOf(this.forcedVersion)) {
         throw new UnsupportedTextException(
           "Data does not fit in forced version " + this.forcedVersion + " at level " + this.level,
         );
       }
-      return version;
+      return { segments, version: this.forcedVersion };
     }
+    // The DP is cheap (O(n) per version); run it per candidate until the stream fits: pick the
+    // smallest version whose optimal stream fits.
     for (let number = 1; number <= maxVersion(); number++) {
-      const version = getVersionForNumber(number);
-      if (requiredBits(segment, number, headerBits) <= totalDataCodewords(version.ecBlocks(this.level)) * 8) {
-        return version;
+      const segments = QrSegmentEncoder.encodeOptimal(text, charset, number);
+      if (this.requiredBits(segments, number) <= this.capacityOf(number)) {
+        return { segments, version: number };
       }
     }
     throw new UnsupportedTextException("Data too large for QRCode versions 1-" + maxVersion());
   }
-}
 
-function requiredBits(segment: QrSegment, version: number, headerBits: number): number {
-  return headerBits + 4 + charCountBitsForVersion(segment.mode, version) + dataBitLength(segment);
+  private capacityOf(number: number): number {
+    return totalDataCodewords(getVersionForNumber(number).ecBlocks(this.level)) * 8;
+  }
+
+  private requiredBits(segments: QrSegment[], version: number): number {
+    let total = 0;
+    for (const segment of segments) {
+      total += 4 + charCountBitsForVersion(segment.mode, version) + dataBitLength(segment);
+    }
+    return total;
+  }
 }

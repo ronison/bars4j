@@ -8,6 +8,11 @@ All notable changes to Bars4J are documented here. The format follows
 
 ### Changed
 
+- **The QRCode encoder now uses optimal mixed-mode segmentation** (Java and Node): mixed-alphabet
+  text is split into numeric/alphanumeric/byte segments with the minimal bit cost for the symbol
+  version, so mixed-text symbols can be smaller than before (same content, still ISO 18004; pure
+  inputs — only digits, only alphanumeric, only Kanji — keep producing exactly the single-segment
+  symbol).
 - **`org.bars4j.symbol` is now public API** (Java): the package is exported in `module-info.java`
   and is covered by the compatibility guarantees — `BarcodeSymbol`, `LinearSymbol` and
   `MatrixSymbol` appear in the signatures of exported types (`LinearEncoder`, `MatrixEncoder`,

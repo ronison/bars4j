@@ -73,7 +73,7 @@ Lookups are **case-insensitive and trimmed**. List all ids with
 | `MATRIX2OF5` | Matrix 2 of 5 | 1D | ✓ | ✓ | |
 | `DATALOGIC2OF5` | Datalogic 2 of 5 | 1D | ✓ | ✓ | |
 | `POSTNET` | PostNet | 1D | ✓ | — | height-coded bars, draws no label |
-| `QRCODE` | QRCode | 2D | — | — | versions 1-40, ECC L/M/Q/H (default M, auto charset), numeric/alphanumeric/byte/kanji modes |
+| `QRCODE` | QRCode | 2D | — | — | versions 1-40, ECC L/M/Q/H (default M, auto charset), numeric/alphanumeric/byte/kanji modes with mixed-mode segmentation |
 | `DATAMATRIX` | Data Matrix | 2D | — | — | ECC200, square + rectangular symbols, ISO-8859-1 input |
 | `PDF417` | PDF417 | 2D | — | — | text/byte/numeric compaction (auto), ECC levels 0-8 |
 | `AZTEC` | Aztec | 2D | — | — | compact/full symbols, auto layer + ECC selection, ECI-aware |
@@ -246,6 +246,10 @@ BarcodeException (checked)
   `withCharset(StandardCharsets.ISO_8859_1)` rejects non-Latin-1 text with
   `UnsupportedTextException`; `withCharset(StandardCharsets.UTF_8)` always announces ECI 26.
   `QrEccLevel` (L/M/Q/H) lives in the exported `org.bars4j.encode.api` package.
+- **QRCode mixed-mode segmentation (2.2.0):** mixed-alphabet text is split into numeric/
+  alphanumeric/byte segments with minimal bit cost per symbol version (pure inputs and Kanji keep
+  producing exactly the single-segment symbol). Mixed-text symbols can be smaller than before;
+  the decoded content is unchanged.
 - 2D formats auto-select modes/versions; do not pre-compute capacities yourself.
 
 ## 8. Custom formats
